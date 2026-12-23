@@ -92,4 +92,9 @@ jobs:
           NOTE="Signed with the project release key."
           FLAG=""
           if [ "$HAS_KEY" != "true" ]; then NOTE="Test build signed with a temporary debug key. Not for distribution."; FLAG="--prerelease"; fi
-          gh release create "$GITHUB_REF_NAME" "Veltrix-${GITHUB_REF_NAME}.apk" -R "$GITHUB_REPOSITORY" --title "Veltrix $GITHUB_REF_NAME" --notes "$NOTE" $FLAG
+          # A release created in the GitHub UI already exists: only attach the APK.
+          if gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "Veltrix-${GITHUB_REF_NAME}.apk" -R "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "Veltrix-${GITHUB_REF_NAME}.apk" -R "$GITHUB_REPOSITORY" --title "Veltrix $GITHUB_REF_NAME" --notes "$NOTE" $FLAG
+          fi
