@@ -1,0 +1,16 @@
+<resources>
+    <string name="accessibility_label">Kontrol jarak jauh Veltrix</string>
+    <string name="ime_label">Keyboard Veltrix</string>
+    <string name="ime_switch">Ganti keyboard</string>
+    <string name="accessibility_description">Mengizinkan pengendali yang Anda setujui untuk mengetuk, menggeser, memakai Kembali/Beranda, dan mengedit kolom teks aktif. Hanya aktif selama sesi yang Anda terima.</string>
+    <string name="channel_target">Mode target</string>
+    <string name="channel_requests">Permintaan</string>
+    <string name="target_mode">Mode Target</string>
+    <string name="notify_waiting">Menunggu pengendali</string>
+    <string name="notify_connected">Dikendalikan oleh %1$s</string>
+    <string name="notify_streaming">Layar sedang dibagikan ke %1$s</string>
+    <string name="notify_pairing">%1$s ingin terhubung. Kode %2$s</string>
+    <string name="notify_consent">Ketuk untuk mengizinkan berbagi layar dengan %1$s</string>
+    <string name="stop_session">Hentikan sesi</string>
+    <string name="disable_target">Matikan</string>
+</resources>

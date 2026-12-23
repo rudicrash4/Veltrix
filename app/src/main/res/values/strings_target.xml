@@ -1,0 +1,16 @@
+<resources>
+    <string name="accessibility_label">Veltrix remote control</string>
+    <string name="ime_label">Veltrix keyboard</string>
+    <string name="ime_switch">Switch keyboard</string>
+    <string name="accessibility_description">Lets an approved controller tap, swipe, use Back/Home and edit the focused text field. Active only during a session you accepted.</string>
+    <string name="channel_target">Target mode</string>
+    <string name="channel_requests">Requests</string>
+    <string name="target_mode">Target Mode</string>
+    <string name="notify_waiting">Waiting for a controller</string>
+    <string name="notify_connected">Controlled by %1$s</string>
+    <string name="notify_streaming">Screen is being shared with %1$s</string>
+    <string name="notify_pairing">%1$s wants to connect. Code %2$s</string>
+    <string name="notify_consent">Tap to allow screen sharing with %1$s</string>
+    <string name="stop_session">Stop session</string>
+    <string name="disable_target">Turn off</string>
+</resources>
