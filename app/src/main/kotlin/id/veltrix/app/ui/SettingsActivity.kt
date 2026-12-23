@@ -34,6 +34,13 @@ class SettingsActivity : BaseActivity() {
             override fun onStopTrackingTouch(s: SeekBar) {}
         })
         c.addView(bar, MATCH, WRAP)
+        val clipboard = android.widget.CheckBox(this).apply {
+            setText(R.string.clipboard_sync)
+            isChecked = Prefs.of(context).getBoolean("clipboard", false)
+            minHeight = dp(48)
+        }
+        clipboard.setOnCheckedChangeListener { _, on -> Prefs.of(this).edit().putBoolean("clipboard", on).apply() }
+        c.addView(clipboard)
         c.button(R.string.app_permissions) {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
         }

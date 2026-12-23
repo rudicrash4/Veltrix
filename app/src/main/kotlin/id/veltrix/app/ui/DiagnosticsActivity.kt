@@ -19,6 +19,9 @@ class DiagnosticsActivity : BaseActivity() {
             appendLine("${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
             appendLine("PSS ${info.totalPss / 1024} MB, Java heap ${(rt.totalMemory() - rt.freeMemory()) / 1048576} MB, native heap ${Debug.getNativeHeapAllocatedSize() / 1048576} MB")
             appendLine("Bluetooth HID: ${Hid.state}, permission=${Hid.hasPermission(this@DiagnosticsActivity)}")
+            val target = id.veltrix.app.target.TargetController.get(this@DiagnosticsActivity)
+            appendLine("Accessibility: ${target.accessibilityEnabled()}, Veltrix keyboard: ${target.imeEnabled()}")
+            appendLine("Target Mode: ${target.status.enabled}")
             appendLine()
             append(AppLog.dump())
         }

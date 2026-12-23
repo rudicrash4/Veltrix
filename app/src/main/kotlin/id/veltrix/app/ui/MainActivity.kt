@@ -10,6 +10,8 @@ class MainActivity : BaseActivity() {
         val c = screen(R.string.app_name)
         c.label(getString(R.string.home_intro))
         c.button(R.string.mode_bluetooth) { open(BluetoothActivity::class.java) }
+        c.button(R.string.mode_wifi_controller) { open(DevicesActivity::class.java) }
+        c.button(R.string.mode_target) { open(TargetActivity::class.java) }
         c.button(R.string.settings) { open(SettingsActivity::class.java) }
         c.button(R.string.diagnostics) { open(DiagnosticsActivity::class.java) }
     }
