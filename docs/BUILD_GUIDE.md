@@ -2,23 +2,11 @@
 
 ## Current status
 
-This is a planned build process. The repository does not yet contain an Android Gradle project or a working GitHub Actions workflow.
+`.github/workflows/android.yml` runs on every push: JDK 17, Gradle 8.11.1, AGP 8.9.1, Kotlin 2.0.21, NDK 27.2.12479018, Rust 1.97.0, cargo-ndk 3.5.4. It runs `cargo test`, builds the native libraries, runs Kotlin unit tests and Android lint, builds debug and release APKs and uploads them as the `veltrix-apk` artifact. Pushing a `v*` tag attaches the release APK to a GitHub Release. The `build-logs` artifact keeps the logs; errors also appear as run annotations.
 
-## Build environment
+Without signing secrets the release APK is debug-signed with a key that differs per run, so uninstall the old build before installing a new one, and the Release is marked as a pre-release.
 
-The intended build is performed by GitHub Actions so a local PC is not required.
-
-The workflow will eventually:
-1. Check out the repository.
-2. Install a pinned JDK.
-3. Install Android SDK and the required build tools.
-4. Install a pinned Android NDK.
-5. Install a pinned Rust toolchain and Android Rust targets.
-6. Build Rust native libraries for selected Android ABIs.
-7. Run Rust and Kotlin tests.
-8. Build the Android APK with Gradle.
-9. Upload the APK as a workflow artifact.
-10. Attach the APK directly to a GitHub Release when a version tag is pushed.
+To sign releases, add the repository secrets `VELTRIX_KEYSTORE_BASE64`, `VELTRIX_KEYSTORE_PASSWORD`, `VELTRIX_KEY_ALIAS` and `VELTRIX_KEY_PASSWORD`. Keep a backup of the keystore outside GitHub.
 
 ## Reproducibility
 
@@ -38,7 +26,3 @@ The workflow will eventually:
 ## Phone-only workflow
 
 Repository edits, workflow runs, logs, artifacts, and Releases should be accessible through GitHub's mobile website/app. The APK should be attached directly to the Release, not only placed inside a ZIP.
-
-## Next implementation prerequisite
-
-Before writing workflow YAML, create the minimal Gradle project and validate the exact Rust/NDK integration and ABI list in a clean GitHub Actions run.

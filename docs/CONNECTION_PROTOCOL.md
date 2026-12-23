@@ -1,6 +1,6 @@
 # Veltrix — Connection Protocol
 
-**Status:** Protocol design draft; wire format is not yet frozen.
+**Status:** Design overview. The implemented wire format is [WIRE_PROTOCOL.md](WIRE_PROTOCOL.md).
 
 ## 1. Transports
 

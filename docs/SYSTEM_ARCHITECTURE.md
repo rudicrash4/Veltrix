@@ -1,7 +1,7 @@
 # Veltrix — System Architecture
 
 **Status:** Architecture baseline v0.1  
-**Implementation status:** Not implemented.
+**Implementation status:** Implemented in 0.1.0; see [STATUS.md](STATUS.md). Where this baseline lists video transport as open, 0.1.0 uses H.264 over TLS/TCP ([WIRE_PROTOCOL.md](WIRE_PROTOCOL.md)).
 
 ## 1. Architecture summary
 

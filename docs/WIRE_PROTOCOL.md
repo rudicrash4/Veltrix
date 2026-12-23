@@ -1,7 +1,7 @@
 # Veltrix Wire Protocol v1.0 (implementation contract)
 
 ## Transport
-One TLS 1.3 server socket on the target (ephemeral port, advertised by NSD `_veltrix._tcp.`).
+One TLS 1.3 server socket on the target (port 47113, or any free port if taken; advertised by NSD `_veltrix._tcp.`).
 Both peers present a self-signed EC P-256 certificate whose key lives in AndroidKeyStore (mutual TLS).
 Peer identity = SHA-256 of the DER certificate. Three connections per session: control, video, file.
 
@@ -48,7 +48,7 @@ Capability bits: 1 touch (accessibility), 2 text (Veltrix IME active), 4 screen 
 
 ## Pairing
 1. Controller sends HELLO with commit; target answers HELLO_ACK with serverNonce; controller sends PAIR_REVEAL; target verifies the commit.
-2. Both compute the 6-digit code `pairingCode(targetCertFp, controllerCertFp, serverNonce, clientNonce)` and show it. The target user compares and accepts (or rejects). Manual-IP pairing relies on this comparison.
+2. Both compute the 6-digit code `pairingCode(targetCertFp, controllerCertFp, serverNonce, clientNonce)` and show it. The target user compares and accepts (or rejects). When the controller has no pinned fingerprint (discovery or manual IP), its user must also confirm that the codes match before any input is sent.
 3. QR (`veltrix://pair?h=<ip>&p=<port>&fp=<hex target fp>&t=<one-time token>&n=<name>`): controller pins fp; target checks token (single use, 2 min expiry). Target user still approves.
 4. A remembered controller still needs an approval tap; a remembered target is pinned by fingerprint on the controller.
 Limits: one pairing/session at a time, pairing timeout 60 s, 5 failed attempts per source per minute.
