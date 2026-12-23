@@ -21,7 +21,7 @@ sealed class LinkState {
     object Idle : LinkState()
     data class Connecting(val name: String) : LinkState()
     /** Show the code; the target user has to compare and accept. */
-    data class AwaitingApproval(val name: String, val code: String) : LinkState()
+    data class AwaitingApproval(val name: String, val code: String, val needsConfirm: Boolean) : LinkState()
     data class Connected(val name: String, val capabilities: Int) : LinkState()
     data class Failed(val reason: FailReason, val detail: String = "") : LinkState()
 }
@@ -63,6 +63,8 @@ interface Controller {
     fun parseQr(text: String): Peer?
     fun connect(peer: Peer, remember: Boolean)
     fun disconnect()
+    /** The user confirms both phones show the same code (only needed when the target was not pinned). */
+    fun confirmCode()
 
     fun savedDevices(): List<SavedDevice>
     fun forget(fingerprint: String)
