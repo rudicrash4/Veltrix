@@ -1,0 +1,46 @@
+package id.veltrix.app.ui
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.provider.Settings
+import android.widget.SeekBar
+import id.veltrix.app.R
+
+class SettingsActivity : BaseActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val c = screen(R.string.settings)
+        c.label(getString(R.string.language), 18f)
+        c.grid(3, listOf(getString(R.string.follow_system) to { set("lang", "") }, "Indonesia" to { set("lang", "id") }, "English" to { set("lang", "en") }))
+        c.label(getString(R.string.theme), 18f)
+        c.grid(3, listOf(
+            getString(R.string.follow_system) to { set("theme", "") },
+            getString(R.string.light) to { set("theme", "light") },
+            getString(R.string.dark) to { set("theme", "dark") },
+        ))
+        c.label(getString(R.string.sensitivity), 18f)
+        val bar = SeekBar(this).apply {
+            min = 5; max = 40
+            progress = Prefs.of(context).getInt("sensitivity", 15)
+            contentDescription = getString(R.string.sensitivity)
+            minimumHeight = dp(48)
+        }
+        bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(s: SeekBar, value: Int, fromUser: Boolean) {
+                Prefs.of(this@SettingsActivity).edit().putInt("sensitivity", value).apply()
+            }
+            override fun onStartTrackingTouch(s: SeekBar) {}
+            override fun onStopTrackingTouch(s: SeekBar) {}
+        })
+        c.addView(bar, MATCH, WRAP)
+        c.button(R.string.app_permissions) {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+        }
+    }
+
+    private fun set(key: String, value: String) {
+        Prefs.of(this).edit().putString(key, value).apply()
+        recreate()
+    }
+}
