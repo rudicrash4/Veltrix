@@ -1,1 +1,51 @@
 # Veltrix
+
+**Local Device Control for Android**
+
+Veltrix is a planned Android application for controlling one Android device from another over Bluetooth HID or a local Wi-Fi network. It is designed around explicit consent on the target device, low memory use, and no root requirement.
+
+> **Project status: Design phase.** This repository currently contains specifications and architecture documents. No working controller, target service, or installable APK is available yet.
+
+## Connection modes
+
+- **Bluetooth HID:** the controller phone acts as a standard Bluetooth keyboard/mouse. The target does not need Veltrix, but both devices must support the required Bluetooth HID roles.
+- **Wi-Fi Hotspot:** both phones run Veltrix and connect through a user-enabled hotspot.
+- **Wi-Fi Router:** both phones run Veltrix and connect to the same local network.
+
+Wi-Fi control requires the target user to start Target Mode and grant the required Android permissions. Local control does not require an internet connection or cloud relay.
+
+## Design principles
+
+- Android platform integration in Kotlin; performance-sensitive portable logic in Rust.
+- Native Android Views for the initial UI.
+- No root access.
+- Explicit pairing, consent, encryption, and a visible disconnect control.
+- Event-driven communication, bounded queues, reusable buffers, and adaptive screen streaming.
+- Indonesian and English UI; adaptive light/dark theme.
+- Android 15 and 16 are the initial test targets.
+
+## Documentation
+
+Start with:
+1. [Project specification](docs/PROJECT_SPEC.md)
+2. [System architecture](docs/SYSTEM_ARCHITECTURE.md)
+3. [App scenarios](docs/APP_SCENARIO.md)
+4. [Connection protocol](docs/CONNECTION_PROTOCOL.md)
+5. [Security model](docs/SECURITY.md)
+6. [Performance plan](docs/PERFORMANCE.md)
+7. [Feature boundaries](docs/FEATURES.md)
+8. [UI/UX guidelines](docs/UI_UX_GUIDELINES.md)
+9. [Development roadmap](docs/DEVELOPMENT_ROADMAP.md)
+10. [Build guide](docs/BUILD_GUIDE.md)
+
+## Important platform limitations
+
+Android does not grant ordinary applications unrestricted global input injection. Wi-Fi touch control will depend on a user-enabled AccessibilityService and will remain subject to Android restrictions. Text entry may use a user-enabled Veltrix keyboard (IME); arbitrary hardware-key injection into every app is not promised.
+
+Bluetooth HID uses Android's public `BluetoothHidDevice` API where the controller device and its system Bluetooth stack expose that profile. Availability must be checked at runtime; it cannot be assumed for every phone.
+
+Screen sharing uses Android MediaProjection and requires explicit user approval. Secure windows and protected content may be unavailable.
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE).
