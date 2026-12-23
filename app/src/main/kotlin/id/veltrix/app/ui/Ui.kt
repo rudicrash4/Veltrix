@@ -55,6 +55,7 @@ open class BaseActivity : Activity() {
             insets
         }
         setContentView(view)
+        view.requestApplyInsets()
     }
 
     /** Scrollable column screen with a title; returns the column. */

@@ -13,4 +13,5 @@
     <string name="notify_consent">Tap to allow screen sharing with %1$s</string>
     <string name="stop_session">Stop session</string>
     <string name="disable_target">Turn off</string>
+    <string name="notify_file">Incoming file: %1$s. Open Files to accept.</string>
 </resources>

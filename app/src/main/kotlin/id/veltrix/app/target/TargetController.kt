@@ -79,7 +79,13 @@ class TargetController private constructor(private val context: Context) : Targe
     private var qrExpiry = 0L
     private val refreshQr = Runnable { newToken(); publish() }
 
-    override val files = FileEngine(context, 2)
+    override val files = FileEngine(context, 2).apply {
+        onOffer = { name ->
+            val open = Intent(context, id.veltrix.app.ui.FilesActivity::class.java)
+                .putExtra("target", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            service?.alert(context.getString(R.string.notify_file, name), open)
+        }
+    }
     override var status = TargetStatus(false, emptyList(), 0, null, null, null, false)
         private set
 
@@ -128,7 +134,9 @@ class TargetController private constructor(private val context: Context) : Targe
         service = s
         if (server != null) return publish()
         try {
-            val socket = Identity.context().serverSocketFactory.createServerSocket(0) as SSLServerSocket
+            val factory = Identity.context().serverSocketFactory
+            // A stable port lets saved devices reconnect; fall back to any free port if it is taken.
+            val socket = (runCatching { factory.createServerSocket(PORT) }.getOrNull() ?: factory.createServerSocket(0)) as SSLServerSocket
             socket.enabledProtocols = arrayOf("TLSv1.3")
             socket.needClientAuth = true
             server = socket
@@ -458,6 +466,7 @@ class TargetController private constructor(private val context: Context) : Targe
     }
 
     companion object {
+        private const val PORT = 47113
         @SuppressLint("StaticFieldLeak") // application context only
         private var instance: TargetController? = null
 

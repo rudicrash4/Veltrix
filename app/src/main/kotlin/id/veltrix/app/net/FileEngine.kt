@@ -48,6 +48,8 @@ class FileEngine(context: Context, idBase: Int) : FileTransfers {
     private var lastNotify = 0L
 
     @Volatile var link: Link? = null
+    /** Main thread: an incoming file is waiting for confirmation. */
+    var onOffer: ((String) -> Unit)? = null
     override var onChange: (() -> Unit)? = null
 
     override fun list(): List<Transfer> = items.values.sortedByDescending { it.id }
@@ -73,9 +75,9 @@ class FileEngine(context: Context, idBase: Int) : FileTransfers {
                 val sha = open(uri).use { hashStream(it, Long.MAX_VALUE) { n -> size += n } }.let { NativeCore.hashFinish(it) }
                 val id = synchronized(this) { nextId.also { nextId += 2 } }
                 val item = Item(id, name, size, sha, false).also { it.uri = uri }
+                items[id] = item
                 val ok = link?.send(Msg.FILE_OFFER, payload { writeInt(id); writeLong(size); write(sha); str(name, 255) }) == true
                 if (!ok) item.state = TransferState.FAILED
-                items[id] = item
             } catch (e: Exception) {
                 AppLog.add("cannot read file: ${e.javaClass.simpleName}")
             }
@@ -188,8 +190,11 @@ class FileEngine(context: Context, idBase: Int) : FileTransfers {
             val sha = data.bytes(32)
             val name = data.str()
             val pending = items.values.count { it.state == TransferState.OFFERED }
-            if (size < 0 || items.containsKey(id) || pending >= 16) return
+            // Finished entries may be replaced: a restarted peer numbers its transfers from the start again.
+            val busy = items[id]?.state.let { it == TransferState.OFFERED || it == TransferState.ACTIVE }
+            if (size < 0 || busy || pending >= 16) return
             items[id] = Item(id, name, size, sha, true)
+            main.post { onOffer?.invoke(name) }
             return changed()
         }
         val item = items[data.int] ?: return

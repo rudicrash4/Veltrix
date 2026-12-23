@@ -6,6 +6,8 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.Surface
+import android.widget.Toast
+import id.veltrix.app.R
 import id.veltrix.app.api.Controller
 import id.veltrix.app.api.ControllerListener
 import id.veltrix.app.api.FailReason
@@ -51,7 +53,9 @@ class ControllerClient private constructor(private val context: Context) : Contr
 
     override var state: LinkState = LinkState.Idle
         private set
-    override val files = FileEngine(context, 1)
+    override val files = FileEngine(context, 1).apply {
+        onOffer = { name -> Toast.makeText(context, context.getString(R.string.notify_file, name), Toast.LENGTH_LONG).show() }
+    }
 
     override fun addListener(l: ControllerListener) { listeners.add(l); l.onState(state) }
     override fun removeListener(l: ControllerListener) { listeners.remove(l) }
@@ -204,7 +208,7 @@ class ControllerClient private constructor(private val context: Context) : Contr
                     if (session !== s) { runCatching { socket.close() }; return@post }
                     aux.start()
                     aux.send(Msg.AUX_HELLO, payload { writeByte(channel); write(s.sessionId) })
-                    if (channel == 1) { s.video = aux; sendStreamConfig(s) } else { s.file = aux; files.link = aux }
+                    if (channel == 1) { s.video?.close(); s.video = aux; sendStreamConfig(s) } else { s.file = aux; files.link = aux }
                 }
             } catch (e: Exception) {
                 AppLog.add("channel $channel failed: ${e.javaClass.simpleName}")
