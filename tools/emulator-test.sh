@@ -2,6 +2,10 @@
 # Runs instrumented tests; failures become GitHub annotations.
 set -uo pipefail
 adb shell settings put global window_animation_scale 0
+# Emulator system dialogs (first immersive-mode notice, slow System UI) cover the app and swallow touches.
+adb shell settings put secure immersive_mode_confirmations confirmed
+adb shell settings put global hide_error_dialogs 1
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1
 adb logcat -c
 gradle --stacktrace connectedDebugAndroidTest > instrumented.log 2>&1
 status=$?

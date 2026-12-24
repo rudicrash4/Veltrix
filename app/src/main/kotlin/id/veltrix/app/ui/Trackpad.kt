@@ -82,7 +82,7 @@ internal class TrackpadView(context: Context, private val sink: PointerSink, pri
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                parent.requestDisallowInterceptTouchEvent(true)
+                parent?.requestDisallowInterceptTouchEvent(true)
                 anchor(e, 0)
                 downX = e.x; downY = e.y; downTime = e.eventTime
                 fingers = 1; moved = false
@@ -152,7 +152,7 @@ private class ScrollStrip(context: Context, private val sink: PointerSink) : Vie
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { parent.requestDisallowInterceptTouchEvent(true); lastY = e.y }
+            MotionEvent.ACTION_DOWN -> { parent?.requestDisallowInterceptTouchEvent(true); lastY = e.y }
             MotionEvent.ACTION_MOVE -> {
                 val steps = rest.add((e.y - lastY) / context.dp(14))
                 lastY = e.y
