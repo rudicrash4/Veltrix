@@ -158,7 +158,7 @@ class ScreenActivity : BaseActivity(), ControllerListener, TextureView.SurfaceTe
 
 /** Turns touches into commands, either at the touched point or at a controller-side pointer. */
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
-private class TouchOverlay(context: Context, private val client: Controller) : View(context) {
+internal class TouchOverlay(context: Context, private val client: Controller) : View(context) {
     var mouse = false
         set(value) { field = value; invalidate() }
     private var frameW = 0

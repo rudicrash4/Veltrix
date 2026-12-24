@@ -210,6 +210,38 @@ class EndToEndTest {
         }
     }
 
+    /** Direct Touch on the controller: finger positions on the preview become target coordinates. */
+    @Test fun previewTouchMapsToTargetCoordinates() {
+        val taps = CopyOnWriteArrayList<Pair<Float, Float>>()
+        val strokes = CopyOnWriteArrayList<FloatArray>()
+        val real = main { ControllerClient.get(app) }
+        val fake = object : Controller by real {
+            override fun tap(x: Float, y: Float) { taps.add(x to y) }
+            override fun stroke(points: FloatArray, durationMs: Int, drag: Boolean) { strokes.add(points) }
+        }
+        val activity = launch("id.veltrix.app.ui.MainActivity")
+        main {
+            val overlay = id.veltrix.app.ui.TouchOverlay(activity, fake)
+            overlay.layout(0, 0, 1000, 1000)
+            overlay.frame(500, 1000) // portrait picture, pillarboxed between x = 250 and 750
+            var time = SystemClock.uptimeMillis()
+            fun touch(action: Int, x: Float, y: Float) {
+                val e = MotionEvent.obtain(time, time + 20, action, x, y, 0)
+                overlay.onTouchEvent(e)
+                e.recycle()
+                time += 30
+            }
+            touch(MotionEvent.ACTION_DOWN, 375f, 750f); touch(MotionEvent.ACTION_UP, 375f, 750f)
+            touch(MotionEvent.ACTION_DOWN, 100f, 500f); touch(MotionEvent.ACTION_UP, 100f, 500f) // black bar
+            touch(MotionEvent.ACTION_DOWN, 300f, 500f); touch(MotionEvent.ACTION_MOVE, 700f, 500f); touch(MotionEvent.ACTION_UP, 700f, 500f)
+            activity.finish()
+        }
+        assertEquals(listOf(0.25f to 0.75f), taps.toList())
+        assertEquals(1, strokes.size)
+        assertEquals(0.1f, strokes[0][0], 0.001f)
+        assertEquals(0.9f, strokes[0][strokes[0].size - 2], 0.001f)
+    }
+
     @Test fun keyboardFitsLandscapeAndPortrait() {
         val activity = launch("id.veltrix.app.ui.KeyboardActivity")
         val density = app.resources.displayMetrics.density

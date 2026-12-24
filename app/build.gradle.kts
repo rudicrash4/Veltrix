@@ -17,6 +17,8 @@ android {
         versionCode = 2
         versionName = "0.2.0"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        // CI only: lets the minified release build be smoke-tested on an x86_64 emulator.
+        if (project.hasProperty("emulatorAbi")) ndk { abiFilters += "x86_64" }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {

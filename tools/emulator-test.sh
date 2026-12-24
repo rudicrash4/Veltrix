@@ -14,4 +14,22 @@ if [ "$status" -ne 0 ]; then
   } > summary.txt
   echo "::error title=instrumented::$(sed -e 's/%/%25/g' summary.txt | awk '{printf "%s%%0A",$0}')"
 fi
-exit "$status"
+if [ "$status" -ne 0 ]; then exit "$status"; fi
+
+# Smoke test of the minified release build: it must start and Android must connect its service.
+gradle -PemulatorAbi assembleRelease > release.log 2>&1 || { echo "::error title=release build::see release.log"; exit 1; }
+adb uninstall id.veltrix.app >/dev/null 2>&1
+adb install -r app/build/outputs/apk/release/app-release.apk
+adb logcat -c
+adb shell am start -W -n id.veltrix.app/.ui.DiagnosticsActivity
+adb shell settings put secure enabled_accessibility_services id.veltrix.app/id.veltrix.app.target.VeltrixAccessibilityService
+adb shell settings put secure accessibility_enabled 1
+sleep 8
+adb shell am start -W -n id.veltrix.app/.ui.TargetActivity
+sleep 5
+adb logcat -d -s Veltrix:* AndroidRuntime:E > release-logcat.log
+if grep -q "FATAL EXCEPTION" release-logcat.log || ! grep -q "accessibility connected" release-logcat.log; then
+  echo "::error title=release smoke::$(tail -20 release-logcat.log | head -c 3000 | tr '\n' ' ')"
+  exit 1
+fi
+echo "release smoke OK"
