@@ -8,7 +8,7 @@ status=$?
 adb logcat -d -s Veltrix:* AndroidRuntime:E TestRunner:* > logcat.log || true
 if [ "$status" -ne 0 ]; then
   {
-    grep -hE -A6 '<failure' app/build/outputs/androidTest-results/connected/debug/*.xml 2>/dev/null | head -c 2500
+    grep -hE -A40 '<failure' app/build/outputs/androidTest-results/connected/debug/*.xml 2>/dev/null | head -c 2500
     grep -E -A3 'What went wrong|^e:| FAILED|There (was|were)' instrumented.log | head -c 700
     grep -E 'Veltrix|FATAL|Caused by|Exception' logcat.log | tail -30 | head -c 1500
   } > summary.txt

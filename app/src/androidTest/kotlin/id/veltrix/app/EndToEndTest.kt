@@ -53,6 +53,8 @@ class EndToEndTest {
         return result!!.getOrThrow()
     }
 
+    private var diagnose: () -> String = { "" }
+
     private fun await(what: String, seconds: Int = 20, condition: () -> Boolean) {
         val end = SystemClock.elapsedRealtime() + seconds * 1000
         while (SystemClock.elapsedRealtime() < end) {
@@ -61,7 +63,7 @@ class EndToEndTest {
         }
         val service = id.veltrix.app.target.VeltrixAccessibilityService
         throw AssertionError("timed out waiting for $what; gestures ok=${service.completed} cancelled=${service.cancelled} " +
-            "rejected=${service.rejected}; log: ${id.veltrix.app.core.AppLog.dump().takeLast(1200)}")
+            "rejected=${service.rejected}; ${diagnose()}; log: ${id.veltrix.app.core.AppLog.dump().takeLast(900).replace('\n', '|')}")
     }
 
     private fun launch(cls: String, extras: Intent.() -> Unit = {}): Activity =
@@ -112,6 +114,12 @@ class EndToEndTest {
             Probe(activity).also { activity.setContentView(it) }
         }
         SystemClock.sleep(1000)
+        diagnose = {
+            val focus = String(shell("dumpsys window")).lines()
+                .filter { "mCurrentFocus" in it || "mFocusedApp" in it }.joinToString("|") { it.trim() }
+            "probe=${probe.width}x${probe.height} shown=${probe.isShown} windowFocus=${activity.hasWindowFocus()} " +
+                "events=${probe.events.take(5)} screen=${size.x}x${size.y} $focus"
+        }
         val nx = 0.5f
         val ny = 0.5f
         main { client.tap(nx, ny) }
