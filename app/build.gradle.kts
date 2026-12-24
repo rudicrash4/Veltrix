@@ -14,9 +14,10 @@ android {
         applicationId = "id.veltrix.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
         if (releaseStore != null) create("release") {
@@ -27,6 +28,8 @@ android {
         }
     }
     buildTypes {
+        // Debug builds also run on emulators (instrumented tests).
+        debug { ndk { abiFilters += "x86_64" } }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -46,4 +49,7 @@ android {
 dependencies {
     implementation("com.google.zxing:core:3.5.3")
     testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test:core:1.6.1")
 }

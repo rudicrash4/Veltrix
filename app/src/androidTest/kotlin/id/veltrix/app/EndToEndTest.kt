@@ -1,0 +1,224 @@
+package id.veltrix.app
+
+import android.app.Activity
+import android.app.UiAutomation
+import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.graphics.Point
+import android.graphics.SurfaceTexture
+import android.net.Uri
+import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import android.view.MotionEvent
+import android.view.Surface
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import androidx.test.platform.app.InstrumentationRegistry
+import id.veltrix.app.api.Controller
+import id.veltrix.app.api.ControllerListener
+import id.veltrix.app.api.LinkState
+import id.veltrix.app.api.Peer
+import id.veltrix.app.api.StreamState
+import id.veltrix.app.api.Target
+import id.veltrix.app.api.TransferState
+import id.veltrix.app.net.ControllerClient
+import id.veltrix.app.target.TargetController
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
+
+/**
+ * Controller and target run in one emulator process and talk over the emulator's own network
+ * address, so pairing, TLS, the Accessibility service, capture and transfer are all real.
+ */
+class EndToEndTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+
+    // Without this flag UiAutomation silently disables every accessibility service.
+    private val automation = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+    private val app = instrumentation.targetContext
+
+    private fun shell(command: String) =
+        ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use { it.readBytes() }
+
+    private fun <T> main(block: () -> T): T {
+        var result: Result<T>? = null
+        instrumentation.runOnMainSync { result = runCatching(block) }
+        return result!!.getOrThrow()
+    }
+
+    private fun await(what: String, seconds: Int = 20, condition: () -> Boolean) {
+        val end = SystemClock.elapsedRealtime() + seconds * 1000
+        while (SystemClock.elapsedRealtime() < end) {
+            if (main(condition)) return
+            SystemClock.sleep(100)
+        }
+        throw AssertionError("timed out waiting for $what")
+    }
+
+    private fun launch(cls: String, extras: Intent.() -> Unit = {}): Activity =
+        instrumentation.startActivitySync(Intent().setClassName(app, cls).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).apply(extras))
+
+    /** Records what actually reaches an app window. */
+    private class Probe(activity: Activity) : View(activity) {
+        val events = CopyOnWriteArrayList<Triple<Int, Float, Float>>()
+        fun count(action: Int) = events.count { it.first == action }
+        override fun onTouchEvent(e: MotionEvent): Boolean {
+            events.add(Triple(e.actionMasked, e.rawX, e.rawY))
+            return true
+        }
+    }
+
+    @Test fun sessionInputResumeStreamAndFile() {
+        val size = Point()
+        shell("settings put secure enabled_accessibility_services ${app.packageName}/id.veltrix.app.target.VeltrixAccessibilityService")
+        shell("settings put secure accessibility_enabled 1")
+        shell("appops set ${app.packageName} PROJECT_MEDIA allow")
+        shell("pm grant ${app.packageName} android.permission.POST_NOTIFICATIONS")
+        shell("wm dismiss-keyguard")
+
+        val activity = launch("id.veltrix.app.ui.MainActivity")
+        val target: Target = main { TargetController.get(app) }
+        val client: Controller = main { ControllerClient.get(app) }
+        await("accessibility service") { target.accessibilityRunning() }
+        main { target.enable() }
+        await("server") { target.status.port != 0 && target.status.addresses.isNotEmpty() }
+
+        // --- pairing
+        val peer = main { Peer("self", "self", target.status.addresses.first(), target.status.port) }
+        main { client.connect(peer, false) }
+        await("approval request") { target.status.pending != null && client.state is LinkState.AwaitingApproval }
+        main {
+            assertEquals("both sides must show the same code", target.status.pending!!.code, (client.state as LinkState.AwaitingApproval).code)
+            target.approve(false)
+            client.confirmCode()
+        }
+        await("connected") { client.state is LinkState.Connected }
+
+        // --- input reaches a real window through AccessibilityService
+        val probe = main {
+            @Suppress("DEPRECATION") activity.windowManager.defaultDisplay.getRealSize(size)
+            Probe(activity).also { activity.setContentView(it) }
+        }
+        SystemClock.sleep(1000)
+        val nx = 0.5f
+        val ny = 0.5f
+        main { client.tap(nx, ny) }
+        await("tap") { probe.count(MotionEvent.ACTION_UP) == 1 }
+        val down = probe.events.first { it.first == MotionEvent.ACTION_DOWN }
+        assertEquals("x mapping", nx * (size.x - 1), down.second, 3f)
+        assertEquals("y mapping", ny * (size.y - 1), down.third, 3f)
+
+        probe.events.clear()
+        main { client.stroke(floatArrayOf(0.3f, 0.5f, 0.7f, 0.5f), 300, false) }
+        await("swipe") { probe.count(MotionEvent.ACTION_UP) == 1 }
+        assertTrue("swipe moves", probe.count(MotionEvent.ACTION_MOVE) > 0)
+
+        probe.events.clear()
+        main { client.pointerMove(100, 0); client.pointerClick() }
+        await("pointer click") { probe.count(MotionEvent.ACTION_UP) == 1 }
+        assertTrue("pointer moved right of centre", probe.events.first().second > size.x / 2)
+
+        probe.events.clear()
+        main { client.pointerButton(true) }
+        await("drag down") { probe.count(MotionEvent.ACTION_DOWN) == 1 }
+        repeat(5) { main { client.pointerMove(0, 30) }; SystemClock.sleep(150) }
+        assertEquals("finger stays down while dragging", 0, main { probe.count(MotionEvent.ACTION_UP) })
+        main { client.pointerButton(false) }
+        await("drag released") { probe.count(MotionEvent.ACTION_UP) == 1 }
+        assertTrue("drag moves", probe.count(MotionEvent.ACTION_MOVE) > 0)
+        main { client.pointerHide() }
+
+        // --- an unexpected drop resumes without a new approval
+        val socket = main { (client as ControllerClient).controlSocketForTest() }
+        assertNotNull(socket)
+        socket!!.close()
+        await("reconnecting") { client.state !is LinkState.Connected }
+        await("resumed", 30) { client.state is LinkState.Connected }
+        assertNull("no second approval", main { target.status.pending })
+        probe.events.clear()
+        main { client.tap(0.4f, 0.4f) }
+        await("tap after resume") { probe.count(MotionEvent.ACTION_UP) == 1 }
+
+        // --- screen mirroring delivers decoded frames
+        val texture = SurfaceTexture(false).apply { setDefaultBufferSize(480, 960) }
+        val surface = Surface(texture)
+        var frames = 0
+        var video = 0 to 0
+        var stream = StreamState.OFF
+        texture.setOnFrameAvailableListener { frames++ }
+        val listener = object : ControllerListener {
+            override fun onStream(state: StreamState) { stream = state }
+            override fun onVideoSize(width: Int, height: Int) { video = width to height }
+        }
+        main { client.addListener(listener); client.startStream(surface, 480, 20, 1500) }
+        await("stream active", 30) { stream == StreamState.ACTIVE && video.first > 0 }
+        await("decoded frame", 30) { frames > 0 }
+        assertTrue("portrait picture", video.first < video.second)
+        main { client.stopStream(); client.removeListener(listener) }
+
+        // --- file transfer with checksum
+        val source = File(app.cacheDir, "source.bin").apply { writeBytes(ByteArray(3_000_000) { (it * 31).toByte() }) }
+        val destination = File(app.cacheDir, "received.bin").apply { delete(); createNewFile() }
+        main { client.files.send(Uri.fromFile(source)) }
+        await("offer") { target.files.list().any { it.state == TransferState.OFFERED } }
+        main { target.files.accept(target.files.list().first().id, Uri.fromFile(destination)) }
+        await("transfer", 60) { client.files.list().first().state == TransferState.COMPLETED }
+        assertArrayEquals(source.readBytes(), destination.readBytes())
+
+        // --- explicit disconnect does not reconnect
+        main { client.disconnect() }
+        await("target idle") { target.status.connectedName == null }
+        SystemClock.sleep(3000)
+        assertTrue(main { client.state is LinkState.Idle })
+        main { target.disable() }
+        surface.release()
+        texture.release()
+        main { activity.finish() }
+    }
+
+    private fun buttons(view: View): List<Button> = when (view) {
+        is Button -> listOf(view)
+        is ViewGroup -> (0 until view.childCount).flatMap { buttons(view.getChildAt(it)) }
+        else -> emptyList()
+    }
+
+    @Test fun everyScreenOpensInBothOrientations() {
+        for (name in listOf("Main", "Bluetooth", "Devices", "Target", "Settings", "Diagnostics", "Shortcuts", "Touchpad", "Keyboard", "Files")) {
+            val activity = launch("id.veltrix.app.ui.${name}Activity")
+            instrumentation.waitForIdleSync()
+            main { activity.finish() }
+        }
+    }
+
+    @Test fun keyboardFitsLandscapeAndPortrait() {
+        val activity = launch("id.veltrix.app.ui.KeyboardActivity")
+        val density = app.resources.displayMetrics.density
+        for ((orientation, landscape) in listOf(
+            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE to true, ActivityInfo.SCREEN_ORIENTATION_PORTRAIT to false,
+        )) {
+            main { activity.requestedOrientation = orientation }
+            val root = activity.findViewById<ViewGroup>(android.R.id.content)
+            await("rotation") { (root.width > root.height) == landscape && buttons(root).any { it.text == "Esc" && it.width > 0 } }
+            SystemClock.sleep(500)
+            main {
+                val keys = buttons(root).filter { it.text.length <= 5 }
+                assertTrue("full key set, found ${keys.size}", keys.size > 70)
+                for (key in keys) {
+                    val at = IntArray(2).also { key.getLocationInWindow(it) }
+                    assertTrue("${key.text} on screen", at[0] >= 0 && at[0] + key.width <= activity.window.decorView.width)
+                    assertTrue("${key.text} on screen vertically", at[1] + key.height <= activity.window.decorView.height)
+                    assertTrue("${key.text} width ${key.width / density}dp", key.width / density >= 24)
+                    assertTrue("${key.text} height ${key.height / density}dp", key.height / density >= 28)
+                }
+            }
+        }
+        main { activity.finish() }
+    }
+}

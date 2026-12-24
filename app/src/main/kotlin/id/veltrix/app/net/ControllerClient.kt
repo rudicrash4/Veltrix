@@ -336,6 +336,9 @@ class ControllerClient private constructor(private val context: Context) : Contr
         s.control?.close()
     }
 
+    /** Instrumented tests close this to simulate a lost network. */
+    internal fun controlSocketForTest(): java.net.Socket? = session?.control?.socket
+
     override fun savedDevices() = store.devices()
     override fun forget(fingerprint: String) = store.forget(fingerprint)
     override fun history() = store.history()
