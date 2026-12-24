@@ -21,13 +21,12 @@ gradle -PemulatorAbi assembleRelease > release.log 2>&1 || { echo "::error title
 adb uninstall id.veltrix.app >/dev/null 2>&1
 adb install -r app/build/outputs/apk/release/app-release.apk
 adb logcat -c
-adb shell am start -W -n id.veltrix.app/.ui.DiagnosticsActivity
+adb shell am start -W -n id.veltrix.app/.ui.MainActivity   # the only exported launcher screen
 adb shell settings put secure enabled_accessibility_services id.veltrix.app/id.veltrix.app.target.VeltrixAccessibilityService
 adb shell settings put secure accessibility_enabled 1
-sleep 8
-adb shell am start -W -n id.veltrix.app/.ui.TargetActivity
-sleep 5
+sleep 10
 adb logcat -d -s Veltrix:* AndroidRuntime:E > release-logcat.log
+echo "--- release logcat"; tail -40 release-logcat.log; echo "--- pid: $(adb shell pidof id.veltrix.app)"
 if grep -q "FATAL EXCEPTION" release-logcat.log || ! grep -q "accessibility connected" release-logcat.log; then
   echo "::error title=release smoke::$(tail -20 release-logcat.log | head -c 3000 | tr '\n' ' ')"
   exit 1
