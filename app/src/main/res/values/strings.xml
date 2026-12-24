@@ -157,7 +157,7 @@
     <string name="remote_a11y_dead">Accessibility is on but not running on the other phone. Turn it off and on again there.</string>
     <string name="remote_rejected">The other phone refused the action.</string>
     <string name="remote_cancelled">The action was cancelled, for example because someone touched the other phone.</string>
-    <string name="remote_locked">The other phone's screen is off.</string>
+    <string name="remote_locked">The other phone\'s screen is off.</string>
     <string name="a11y_running">running</string>
     <string name="a11y_off">off</string>
     <string name="a11y_not_running">enabled but not running</string>
