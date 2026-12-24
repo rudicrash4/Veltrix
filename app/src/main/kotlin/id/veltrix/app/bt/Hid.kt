@@ -127,17 +127,53 @@ object Hid {
 
     fun releaseAll() {
         buttons = 0
+        synchronized(motion) { motion.fill(0) }
         send(KEYBOARD) { NativeCore.keyboardReport(0, intArrayOf()) }
         send(MOUSE) { NativeCore.mouseReport(0, 0, 0, 0) }
         send(CONSUMER) { NativeCore.consumerReport(0) }
     }
 
-    fun move(dx: Int, dy: Int, wheel: Int = 0) = send(MOUSE) { NativeCore.mouseReport(buttons, dx, dy, wheel) }
+    /** Unsent motion: x, y, wheel. Merged so a slow link never builds a backlog of stale moves. */
+    private val motion = IntArray(3)
+    private var flushQueued = false
+
+    fun move(dx: Int, dy: Int, wheel: Int = 0) {
+        synchronized(motion) {
+            motion[0] += dx; motion[1] += dy; motion[2] += wheel
+            if (flushQueued) return
+            flushQueued = true
+        }
+        sender.execute(::flushMotion)
+    }
+
+    private fun flushMotion() {
+        while (true) {
+            var x = 0
+            var y = 0
+            var w = 0
+            synchronized(motion) {
+                x = motion[0].coerceIn(-127, 127); y = motion[1].coerceIn(-127, 127); w = motion[2].coerceIn(-127, 127)
+                motion[0] -= x; motion[1] -= y; motion[2] -= w
+                if (x == 0 && y == 0 && w == 0) flushQueued = false
+            }
+            if (x == 0 && y == 0 && w == 0) return
+            val h = host
+            if (h == null || proxy?.sendReport(h, MOUSE, NativeCore.mouseReport(buttons, x, y, w)) == false) {
+                synchronized(motion) { motion.fill(0); flushQueued = false }
+                return
+            }
+        }
+    }
 
     fun button(mask: Int, down: Boolean) {
         buttons = if (down) buttons or mask else buttons and mask.inv()
-        move(0, 0)
+        val state = buttons
+        // Button edges are queued in order behind pending motion.
+        send(MOUSE) { NativeCore.mouseReport(state, 0, 0, 0) }
     }
+
+    /** Full keyboard state: held modifiers and up to six pressed usages. */
+    fun keys(modifiers: Int, usages: IntArray) = send(KEYBOARD) { NativeCore.keyboardReport(modifiers, usages) }
 
     fun click(mask: Int) { button(mask, true); button(mask, false) }
 

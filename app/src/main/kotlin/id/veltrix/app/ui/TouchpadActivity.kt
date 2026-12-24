@@ -1,43 +1,52 @@
 package id.veltrix.app.ui
 
-import android.annotation.SuppressLint
-import android.content.Context
+import android.content.res.Configuration
 import android.os.Bundle
-import android.view.MotionEvent
-import android.view.View
-import android.view.ViewConfiguration
-import android.widget.Button
 import android.widget.LinearLayout
 import id.veltrix.app.R
+import id.veltrix.app.api.ControllerListener
+import id.veltrix.app.api.LinkState
 import id.veltrix.app.bt.Hid
-import kotlin.math.abs
+import id.veltrix.app.net.ControllerClient
 
-class TouchpadActivity : BaseActivity() {
+/** Mouse-only control, over Bluetooth HID or (extra "wifi") over the Wi-Fi session. */
+class TouchpadActivity : BaseActivity(), ControllerListener {
+    private val wifi by lazy { intent.getBooleanExtra("wifi", false) }
+    private val client by lazy { ControllerClient.get(this) }
+    private var status: android.widget.TextView? = null
+
+    private val sink = object : PointerSink {
+        override fun move(dx: Int, dy: Int) = if (wifi) client.pointerMove(dx, dy) else Hid.move(dx, dy)
+        override fun button(mask: Int, down: Boolean) {
+            if (!wifi) Hid.button(mask, down)
+            // Over Wi-Fi only the primary button can be held; the right button is a long press.
+            else if (mask == 1) client.pointerButton(down)
+            else if (mask == 2 && down) client.pointerLongPress()
+        }
+        override fun click(mask: Int) {
+            if (!wifi) super.click(mask) else if (mask == 1) client.pointerClick() else client.pointerLongPress()
+        }
+        override fun scroll(steps: Int) = if (wifi) client.pointerScroll(steps) else Hid.move(0, 0, steps)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        build()
+    }
+
+    private fun build() {
         val root = column()
-        root.button(R.string.disconnect) { Hid.disconnect(); finish() }
-        val pad = TouchpadView(this, Prefs.of(this).getInt("sensitivity", 15) / 10f)
-        root.addView(pad, LinearLayout.LayoutParams(MATCH, 0, 1f))
-        val buttons = LinearLayout(this)
-        for ((res, mask) in listOf(R.string.click_left to 1, R.string.click_middle to 4, R.string.click_right to 2)) {
-            buttons.addView(holdButton(res, mask), LinearLayout.LayoutParams(0, dp(64), 1f))
-        }
-        root.addView(buttons, MATCH, WRAP)
+        root.button(R.string.disconnect) { if (wifi) client.disconnect() else Hid.disconnect(); finish() }
+        if (wifi) status = root.label(getString(R.string.wifi_mouse_note), 13f).apply { setPadding(dp(12), 0, dp(12), 0) }
+        val buttons = if (wifi) listOf(R.string.click_left to 1, R.string.long_press to 2)
+        else listOf(R.string.click_left to 1, R.string.click_middle to 4, R.string.click_right to 2)
+        root.addView(trackpadPanel(sink, buttons), LinearLayout.LayoutParams(MATCH, 0, 1f))
         setRoot(root)
     }
 
-    @SuppressLint("ClickableViewAccessibility")
-    private fun holdButton(res: Int, mask: Int) = Button(this).apply {
-        setText(res)
-        isAllCaps = false
-        setOnTouchListener { v, e ->
-            when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { v.isPressed = true; Hid.button(mask, true) }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { v.isPressed = false; Hid.button(mask, false) }
-            }
-            true
-        }
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        immersive()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -45,78 +54,31 @@ class TouchpadActivity : BaseActivity() {
         if (hasFocus) immersive()
     }
 
+    override fun onStart() {
+        super.onStart()
+        if (wifi) client.addListener(this)
+    }
+
     override fun onStop() {
-        Hid.releaseAll()
+        if (wifi) { client.pointerHide(); client.removeListener(this) } else Hid.releaseAll()
         super.onStop()
     }
+
+    override fun onState(state: LinkState) {
+        when (state) {
+            is LinkState.Connected -> status?.setText(R.string.wifi_mouse_note)
+            is LinkState.Reconnecting -> status?.text = getString(R.string.reconnecting, state.attempt)
+            else -> finish()
+        }
+    }
+
+    override fun onRemoteError(code: Int) { status?.setText(remoteErrorText(code)) }
 }
 
-/** Move, tap, two-finger tap (right click), two-finger scroll, tap-then-drag (hold). */
-@SuppressLint("ViewConstructor", "ClickableViewAccessibility")
-private class TouchpadView(context: Context, private val sensitivity: Float) : View(context) {
-    private val slop = ViewConfiguration.get(context).scaledTouchSlop
-    private var lastX = 0f
-    private var lastY = 0f
-    private var downX = 0f
-    private var downY = 0f
-    private var restX = 0f
-    private var restY = 0f
-    private var scrollRest = 0f
-    private var downTime = 0L
-    private var lastTap = 0L
-    private var fingers = 0
-    private var moved = false
-    private var dragging = false
-
-    init {
-        contentDescription = context.getString(R.string.touchpad)
-        setBackgroundResource(R.drawable.pad)
-    }
-
-    override fun onTouchEvent(e: MotionEvent): Boolean {
-        when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                lastX = e.x; lastY = e.y; downX = e.x; downY = e.y
-                downTime = e.eventTime; fingers = 1; moved = false
-                dragging = e.eventTime - lastTap < 250
-                if (dragging) Hid.button(1, true)
-            }
-            MotionEvent.ACTION_POINTER_DOWN -> { fingers = maxOf(fingers, e.pointerCount); lastX = e.x; lastY = e.y }
-            MotionEvent.ACTION_MOVE -> {
-                val dx = e.x - lastX
-                val dy = e.y - lastY
-                lastX = e.x; lastY = e.y
-                if (abs(e.x - downX) > slop || abs(e.y - downY) > slop) moved = true
-                if (!moved) return true
-                if (e.pointerCount >= 2) {
-                    scrollRest += dy / context.dp(16)
-                    val steps = scrollRest.toInt()
-                    if (steps != 0) { scrollRest -= steps; Hid.move(0, 0, steps) }
-                } else if (fingers == 1) {
-                    restX += dx * sensitivity; restY += dy * sensitivity
-                    val mx = restX.toInt()
-                    val my = restY.toInt()
-                    if (mx != 0 || my != 0) { restX -= mx; restY -= my; Hid.move(mx, my) }
-                }
-            }
-            // Keep the reference finger consistent after a finger lifts.
-            MotionEvent.ACTION_POINTER_UP -> {
-                val other = if (e.actionIndex == 0) 1 else 0
-                lastX = e.getX(other); lastY = e.getY(other)
-            }
-            MotionEvent.ACTION_UP -> {
-                val tap = !moved && e.eventTime - downTime < 250
-                if (dragging) {
-                    Hid.button(1, false)
-                    if (tap) Hid.click(1) // second tap of a double click
-                    dragging = false
-                } else if (tap) {
-                    Hid.click(if (fingers >= 2) 2 else 1)
-                    if (fingers == 1) lastTap = e.eventTime
-                }
-            }
-            MotionEvent.ACTION_CANCEL -> { if (dragging) Hid.button(1, false); dragging = false }
-        }
-        return true
-    }
+fun remoteErrorText(code: Int) = when (code) {
+    1 -> R.string.remote_a11y_off
+    2 -> R.string.remote_a11y_dead
+    3 -> R.string.remote_rejected
+    4 -> R.string.remote_cancelled
+    else -> R.string.remote_locked
 }

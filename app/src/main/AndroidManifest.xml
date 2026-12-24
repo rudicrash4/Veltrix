@@ -32,7 +32,7 @@
             </intent-filter>
         </activity>
         <activity android:name=".ui.TouchpadActivity" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
-        <activity android:name=".ui.KeyboardActivity" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".ui.KeyboardActivity" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".ui.ShortcutsActivity" />
         <activity android:name=".ui.BluetoothActivity" />
         <activity android:name=".ui.DevicesActivity" android:exported="true" android:launchMode="singleTop">
