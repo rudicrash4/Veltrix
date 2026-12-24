@@ -1,7 +1,7 @@
 # Veltrix — Project Specification
 
 **Document status:** Design baseline v0.1  
-**Project phase:** Architecture and specification; implementation has not started.
+**Project phase:** First implementation; see [STATUS.md](STATUS.md).
 
 ## 1. Product purpose
 
@@ -62,10 +62,10 @@ Veltrix lets a user operate a nearby Android device from another Android phone. 
 6. Low memory usage is a design goal measured on real devices, not an unverified hard guarantee.
 7. All user-facing text must be available in Indonesian and English.
 
-## 7. Open decisions
+## 7. Decisions taken in 0.1.0
 
-- Minimum supported Android version.
-- Exact video transport (WebRTC versus a smaller custom encrypted transport) after a measured prototype.
-- Final keyboard strategy and the set of supported non-text key actions.
-- Final application ID/package name.
-- Release signing and key custody.
+- Minimum Android 10 (API 29); compile and target API 36. ABIs `arm64-v8a`, `armeabi-v7a`.
+- Application ID `id.veltrix.app`.
+- Video: H.264 over a second TLS 1.3 connection. WebRTC was not adopted, to avoid a large dependency. This was not decided by measurement; revisit after profiling.
+- Keyboard: standard HID reports over Bluetooth (US layout); Veltrix IME with Accessibility fallback over Wi-Fi.
+- Release signing: keystore from GitHub Actions secrets when present. Key custody remains the owner's decision.

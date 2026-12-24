@@ -1,6 +1,6 @@
 # Veltrix — Development Roadmap
 
-**Current phase:** Phase 0 — specification and architecture.
+**Current state:** features from all phases are written; device verification is outstanding. Unchecked items below have not been verified. See [STATUS.md](STATUS.md).
 
 ## Phase 0 — Design baseline
 - [x] Choose product name: Veltrix.
