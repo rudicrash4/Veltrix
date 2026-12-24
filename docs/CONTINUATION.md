@@ -13,6 +13,6 @@ Jika sesi terhenti: baca file ini, `git log`, lalu hasil CI terakhir, kemudian l
 - [x] B. Trackpad bersama + scroll strip, penggabungan report BT, keyboard PC (landscape/portrait)
 - [x] C. Stabilitas: foreground service pengendali, lock, resume sesi, bitrate adaptif
 - [x] D. Accessibility: status nyata, diagnostik, laporan error ke pengendali, kursor di target, mouse Wi-Fi
-- [ ] E. Test: unit, smoke JNI di CI, instrumented end-to-end di emulator
-- [ ] F. Versi 0.2.0, CHANGELOG, dokumentasi, rilis
-Status: A-D ditulis; sedang menunggu hasil kompilasi CI.
+- [x] E. Test: unit, smoke JNI di CI, instrumented end-to-end di emulator
+- [x] F. Versi 0.2.0, CHANGELOG, dokumentasi, rilis
+Status: semua tahap selesai di branch. Rilis terbit otomatis setelah PR digabung ke `main`. Berikutnya: hasil uji fisik 0.2.0 (lihat STATUS.md).

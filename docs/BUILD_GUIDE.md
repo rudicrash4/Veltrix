@@ -2,9 +2,9 @@
 
 ## Current status
 
-`.github/workflows/android.yml` runs on every push: JDK 17, Gradle 8.11.1, AGP 8.9.1, Kotlin 2.0.21, NDK 27.2.12479018, Rust 1.97.0, cargo-ndk 3.5.4. It runs `cargo test`, builds the native libraries, runs Kotlin unit tests and Android lint, builds debug and release APKs and uploads them as the `veltrix-apk` artifact. Pushing a `v*` tag attaches the release APK to a GitHub Release. The `build-logs` artifact keeps the logs; errors also appear as run annotations.
+`.github/workflows/android.yml` runs on every push: JDK 17, Gradle 8.11.1, AGP 8.9.1, Kotlin 2.0.21, NDK 27.2.12479018, Rust 1.97.0, cargo-ndk 3.5.4. It runs `cargo test`, a JNI smoke test (`tools/jni-smoke.sh`), builds the native libraries, runs Kotlin unit tests and Android lint, builds debug and release APKs and uploads them as the `veltrix-apk` artifact. The `emulator` job runs instrumented tests and a release-APK smoke test on API 35 and 36 (`tools/emulator-test.sh`). After both pass, a push to `main` publishes `v<versionName>` as a GitHub Release if it does not exist yet; pushing a `v*` tag does the same for that tag. The `build-logs` artifact keeps the logs; errors also appear as run annotations.
 
-Without signing secrets the release APK is debug-signed with a key that differs per run, so uninstall the old build before installing a new one, and the Release is marked as a pre-release.
+Without signing secrets the release APK is signed with a debug key kept in the Actions cache. Builds install over each other while the cache survives (GitHub evicts entries unused for 7 days); otherwise, and when coming from 0.1.0, uninstall first (this also resets the Accessibility permission). The Release is marked as a pre-release.
 
 To sign releases, add the repository secrets `VELTRIX_KEYSTORE_BASE64`, `VELTRIX_KEYSTORE_PASSWORD`, `VELTRIX_KEY_ALIAS` and `VELTRIX_KEY_PASSWORD`. Keep a backup of the keystore outside GitHub.
 

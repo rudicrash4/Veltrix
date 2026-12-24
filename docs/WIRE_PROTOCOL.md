@@ -29,6 +29,7 @@ All integers big-endian. `str` = u16 byte length + UTF-8. `f32` coordinates are 
 |20|KEY_ACTION|C>T|u8 (1 enter, 2 backspace, 3 delete, 4 tab, 5 left, 6 right, 7 up, 8 down, 9 line start, 10 line end, 11 select all, 12 copy, 13 cut, 14 paste)|
 |21|TEXT_COMMIT|C>T|str (<=4096 B)|
 |22|MEDIA_ACTION|C>T|u8 (1 play/pause, 2 next, 3 previous, 4 volume up, 5 volume down, 6 mute)|
+|23|POINTER|C>T|u8 action (1 move, 2 click, 3 long press, 4 press, 5 release, 6 scroll, 7 hide), f32 a, f32 b (-1..1, fraction of the short side)|
 |24|DISPLAY_INFO|T>C|u16 width, u16 height, u8 rotation (0..3)|
 |25|STREAM_CONFIG|C>T|u8 action (1 start/update, 2 stop), u16 maxShortSide (240..1080), u8 fps (5..60), u32 bitrateKbps (200..20000)|
 |26|STREAM_STATUS|T>C|u8 state (1 waiting consent, 2 active, 3 denied, 4 stopped)|
@@ -44,7 +45,9 @@ All integers big-endian. `str` = u16 byte length + UTF-8. `f32` coordinates are 
 |53|FILE_COMPLETE|both|u32 id, u8 ok (receiver's final SHA-256 verdict)|
 |54|FILE_CANCEL|both|u32 id|
 
-Capability bits: 1 touch (accessibility), 2 text (Veltrix IME active), 4 screen capture available, 8 file, 16 clipboard enabled, 32 media.
+Capability bits: 1 touch (accessibility), 2 text (Veltrix IME active), 4 screen capture available, 8 file, 16 clipboard enabled, 32 media, 64 pointer (accessibility running).
+
+ERROR codes sent by the target: 1 accessibility off, 2 accessibility not running, 3 gesture rejected, 4 gesture cancelled, 5 screen off.
 
 ## Pairing
 1. Controller sends HELLO with commit; target answers HELLO_ACK with serverNonce; controller sends PAIR_REVEAL; target verifies the commit.
@@ -52,4 +55,7 @@ Capability bits: 1 touch (accessibility), 2 text (Veltrix IME active), 4 screen 
 3. QR (`veltrix://pair?h=<ip>&p=<port>&fp=<hex target fp>&t=<one-time token>&n=<name>`): controller pins fp; target checks token (single use, 2 min expiry). Target user still approves.
 4. A remembered controller still needs an approval tap; a remembered target is pinned by fingerprint on the controller.
 Limits: one pairing/session at a time, pairing timeout 60 s, 5 failed attempts per source per minute.
-HEARTBEAT every 5 s; peer considered lost after 15 s of silence.
+HEARTBEAT every 3 s; peer considered lost after 20 s of silence.
+
+## Session resume
+After an accidental link loss the controller reconnects with the previous sessionId (32 hex characters) in the HELLO token field. The target accepts without a new approval only if all hold: within 120 s, same client certificate, matching sessionId, not yet used. The resumed session gets a new sessionId. Explicit stop, disconnect, revoke or disabling Target Mode discards the record. Peers on 0.1.0 do not resume.

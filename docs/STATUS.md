@@ -1,43 +1,49 @@
-# Status Implementasi (0.1.0)
+# Status Implementasi (0.2.0)
 
-Belum ada satu pun fitur yang diuji pada perangkat Android fisik maupun emulator. Aplikasi ini **belum memenuhi kriteria selesai**.
+Belum semua kriteria selesai terpenuhi: perubahan 0.2.0 **belum diuji pada perangkat fisik**.
 
-## Sudah diuji otomatis
-- Rust core (unit test): descriptor dan report HID, validasi frame, antrean prioritas, kode pairing, pemetaan koordinat.
-- Jembatan JNI: smoke test manual di JVM host dengan `-Xcheck:jni` (belum menjadi bagian CI).
-- Kotlin (unit test): parsing QR, batas alamat lokal, rate limiter, helper payload.
-- GitHub Actions: kompilasi Rust untuk dua ABI, lint, APK debug dan release.
+## Hasil uji fisik pemilik (versi 0.1.0, bukan 0.2.0)
+Galaxy A07 (Android 16) dan Oppo A18: Bluetooth HID, pintasan, dan transfer file berfungsi; mouse dan keyboard perlu perbaikan tata letak; Wi-Fi sering putus; mirroring cukup; Direct Touch gagal; Mode Target berjalan di Samsung; Aksesibilitas gagal di Samsung dan dibatasi sistem di Oppo.
 
-## Diimplementasikan, belum diuji di perangkat
-- Bluetooth HID: deteksi dukungan, mouse/touchpad, keyboard US, tombol khusus, pintasan preset dan buatan sendiri, tombol media.
-- Wi-Fi: TLS 1.3 dua arah, pairing dengan kode 6 digit, QR, IP manual, NSD, perangkat tersimpan, riwayat, cabut kepercayaan.
-- Mode Target: foreground service, gesture Accessibility, keyboard Veltrix (IME), navigasi, media.
-- Layar: MediaProjection + H.264, Direct Touch, Mouse Preview, rotasi, pilihan 480p/720p.
-- Transfer file dua arah: konfirmasi, progres, CRC per potongan, SHA-256, lanjutkan saat dikirim ulang.
-- Clipboard manual (mati secara default), diagnostik, salin log, UI Indonesia/Inggris, tema terang/gelap.
+## Lulus uji otomatis di emulator (Android 15 dan 16, satu emulator sebagai pengendali sekaligus target)
+- Pairing dengan kode sama di kedua sisi, koneksi TLS.
+- Tap (termasuk pemetaan koordinat), swipe, gerak/klik/drag mouse Wi-Fi lewat Aksesibilitas.
+- Sambung ulang otomatis setelah socket kontrol ditutup paksa, tanpa persetujuan ulang.
+- Frame layar diterima dan didekode; kirim file 3 MB dengan isi sama.
+- Putus manual tidak menyambung ulang; tes mandiri Aksesibilitas berhasil.
+- Semua layar terbuka; keyboard muat di portrait dan landscape; ketuk ganda trackpad = dua klik.
+- APK release (R8) terpasang, terbuka, dan layanan Aksesibilitasnya tersambung.
 
-## Hanya sebagian
-- Kualitas adaptif: frame dibuang saat jaringan tertinggal, tetapi resolusi dan bitrate hanya dipilih manual.
-- Pemulihan koneksi: sambung ulang dilakukan manual, tidak otomatis.
-- Pintasan buatan sendiri hanya untuk Bluetooth. Wi-Fi hanya menyediakan aksi yang tetap.
-- Clipboard dari target hanya diterima saat layar "Keyboard dan tombol" terbuka.
-- Pengendali tidak memakai foreground service, sehingga Android bisa memutus sesi saat aplikasi lama di latar belakang.
+Juga: unit test Rust dan Kotlin, smoke test JNI, lint, build APK debug dan release.
 
-## Belum dikerjakan
-- Pengukuran PSS, heap, CPU, latensi, dan baterai.
-- Uji integrasi/instrumentasi Android dan uji kompatibilitas Android 15/16, termasuk Galaxy A07.
-- Tanda tangan rilis dengan keystore milik pemilik.
+Catatan: dua run sebelumnya gagal sekali karena tap tidak sampai ke jendela uji. Dugaan penyebabnya dialog sistem emulator yang menutupi aplikasi (terlihat di tangkapan layar); setelah dimatikan run lulus. Dugaan ini belum terbukti.
+
+## Diuji sebagian
+- Sambung ulang: hanya dengan menutup socket, bukan Wi-Fi yang benar-benar putus, pindah jaringan, atau layar mati lama.
+- Preview Direct Touch: pemetaan koordinat diuji terpisah, tidak sebagai gestur jari penuh di layar mirroring antar dua ponsel.
+
+## Belum diuji
+- Bluetooth HID (emulator tidak mendukung), termasuk trackpad baru, penggabungan report, dan keyboard PC di PC/ponsel nyata.
+- Perilaku Samsung One UI dan Oppo ColorOS, termasuk penyebab kegagalan Aksesibilitas di Samsung (tidak bisa direproduksi di emulator).
+- Foreground service pengendali di latar belakang, penghematan baterai pabrikan, rotasi saat mirroring.
+- PSS, CPU, latensi, baterai.
 
 ## Tidak didukung karena batasan Android
 - Penyuntikan tombol hardware sembarang lewat Wi-Fi.
 - Menampilkan layar aman/DRM atau melewati lock screen dan dialog izin.
+- Membuka "setelan terbatas" secara otomatis; pengguna harus melakukannya sendiri.
 - Menyalakan hotspot otomatis.
-- Bluetooth HID pada ponsel yang stack-nya tidak menyediakan profil HID Device.
+- Bluetooth HID pada ponsel tanpa profil HID Device.
 
-## Urutan uji yang disarankan
-1. Pasang APK di dua ponsel, buka Diagnostik.
-2. Bluetooth HID: izin, daftar HID, pasangkan, mouse, keyboard.
-3. Wi-Fi: aktifkan Mode Target, pairing lewat daftar, QR, dan IP; coba tolak.
-4. Aktifkan Aksesibilitas, uji tap/swipe/drag, lalu berbagi layar dan rotasi.
-5. Kirim file kecil dan besar, putuskan di tengah, kirim ulang.
-6. Putus-sambung berulang sambil memantau crash dan memori.
+## Masalah yang diketahui
+- APK ditandatangani kunci debug. Pindah dari 0.1.0 harus copot pemasangan dulu.
+- Pintasan buatan sendiri hanya untuk Bluetooth.
+- Clipboard dari target hanya diterima saat layar "Keyboard dan tombol" terbuka.
+- Belum ada review independen.
+
+## Urutan uji fisik yang disarankan
+1. Copot 0.1.0, pasang 0.2.0 di kedua ponsel.
+2. Target Samsung: aktifkan Aksesibilitas (jika diblokir: Info aplikasi > menu titik tiga > Izinkan setelan terbatas), lalu jalankan tes mandiri di layar Target.
+3. Wi-Fi: Direct Touch, "Mouse saja", diamkan 10 menit, matikan Wi-Fi sebentar.
+4. Bluetooth: trackpad, strip scroll, keyboard portrait dan landscape.
+5. Jika gagal: salin log dari Diagnostik di kedua ponsel.
