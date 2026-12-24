@@ -10,7 +10,7 @@ import android.view.Surface
  * All listener callbacks are delivered on the main thread. All methods are safe to call on the main thread.
  */
 
-object Capability { const val TOUCH = 1; const val TEXT = 2; const val SCREEN = 4; const val FILE = 8; const val CLIPBOARD = 16; const val MEDIA = 32 }
+object Capability { const val TOUCH = 1; const val TEXT = 2; const val SCREEN = 4; const val FILE = 8; const val CLIPBOARD = 16; const val MEDIA = 32; const val POINTER = 64 }
 
 /** id = stable NSD name or cert fingerprint. fingerprint is hex and non-null when pinned (QR or saved). */
 data class Peer(val id: String, val name: String, val host: String, val port: Int, val fingerprint: String? = null, val qrToken: String? = null)
@@ -23,6 +23,8 @@ sealed class LinkState {
     /** Show the code; the target user has to compare and accept. */
     data class AwaitingApproval(val name: String, val code: String, val needsConfirm: Boolean) : LinkState()
     data class Connected(val name: String, val capabilities: Int) : LinkState()
+    /** Link dropped unexpectedly; an authenticated resume is being attempted. */
+    data class Reconnecting(val name: String, val attempt: Int) : LinkState()
     data class Failed(val reason: FailReason, val detail: String = "") : LinkState()
 }
 enum class FailReason { UNREACHABLE, REJECTED, TIMEOUT, BUSY, VERSION, AUTH, RATE_LIMIT, LOST }
@@ -49,6 +51,8 @@ interface ControllerListener {
     /** Encoded video dimensions, after rotation. Use for aspect ratio and NativeCore.mapPoint. */
     fun onVideoSize(width: Int, height: Int) {}
     fun onClipboard(text: String) {}
+    /** The target could not perform an action: 1 accessibility off, 2 not running, 3 rejected, 4 cancelled, 5 screen off. */
+    fun onRemoteError(code: Int) {}
 }
 
 interface Controller {
@@ -82,6 +86,14 @@ interface Controller {
     fun key(action: Int)
     fun text(value: String)
     fun media(action: Int)
+
+    // Pointer mode (capability POINTER): a cursor is drawn on the target; no screen sharing needed.
+    fun pointerMove(dx: Int, dy: Int)
+    fun pointerButton(down: Boolean)
+    fun pointerClick()
+    fun pointerLongPress()
+    fun pointerScroll(steps: Int)
+    fun pointerHide()
 
     /** Decoder renders here; null detaches (stops the stream). */
     fun startStream(surface: Surface, maxShortSide: Int, fps: Int, bitrateKbps: Int)
@@ -118,6 +130,8 @@ interface Target {
     fun trustedControllers(): List<SavedDevice>
     fun revoke(fingerprint: String)
     fun accessibilityEnabled(): Boolean
+    /** Enabled in Settings is not enough: the system must also have connected the service. */
+    fun accessibilityRunning(): Boolean
     fun imeEnabled(): Boolean
     var clipboardSync: Boolean
     fun sendClipboard(text: String)

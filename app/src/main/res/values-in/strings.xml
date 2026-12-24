@@ -144,4 +144,27 @@
     <string name="qr_code">Kode QR pemasangan</string>
     <string name="revoke">Cabut %1$s</string>
     <string name="scan_hint">Arahkan kamera ke kode QR di ponsel lain.</string>
+    <string name="scroll_strip">Area gulir</string>
+    <string name="rotate">Putar</string>
+    <string name="long_press">Tekan lama</string>
+    <string name="mouse_only">Mouse saja</string>
+    <string name="wifi_mouse_note">Pointer muncul di ponsel lain. Klik kanan berupa tekan lama.</string>
+    <string name="reconnecting">Koneksi terputus. Menyambung ulang (percobaan %1$d)…</string>
+    <string name="notify_controlling">Sedang mengendalikan ponsel lain</string>
+    <string name="channel_controller">Sesi pengendali</string>
+    <string name="remote_a11y_off">Ponsel lain belum mengaktifkan Veltrix di Aksesibilitas.</string>
+    <string name="remote_a11y_dead">Aksesibilitas aktif tetapi tidak berjalan di ponsel lain. Matikan lalu nyalakan lagi di sana.</string>
+    <string name="remote_rejected">Ponsel lain menolak tindakan.</string>
+    <string name="remote_cancelled">Tindakan dibatalkan, misalnya karena ponsel lain sedang disentuh.</string>
+    <string name="remote_locked">Layar ponsel lain mati.</string>
+    <string name="a11y_running">berjalan</string>
+    <string name="a11y_off">mati</string>
+    <string name="a11y_not_running">aktif tetapi tidak berjalan</string>
+    <string name="a11y_restart_help">Matikan lalu nyalakan lagi layanan aksesibilitas Veltrix. Jika terus berhenti, keluarkan Veltrix dari optimasi baterai.</string>
+    <string name="restricted_help">Aplikasi ini dipasang dari file, sehingga Android mungkin memblokir Aksesibilitas (\"Setelan terbatas\"). Untuk mengizinkannya sendiri: 1) coba aktifkan Veltrix di Aksesibilitas sekali, 2) buka Info aplikasi, 3) ketuk menu ⋮ lalu pilih Izinkan setelan terbatas, 4) aktifkan lagi. Jika ponsel tidak memiliki opsi itu, sistem atau pabrikan tidak mengizinkannya dan kendali sentuh tidak tersedia.</string>
+    <string name="open_app_info">Buka Info aplikasi</string>
+    <string name="a11y_test">Sasaran uji</string>
+    <string name="a11y_test_run">Uji Aksesibilitas</string>
+    <string name="a11y_test_ok">Uji berhasil: layanan bisa mengetuk.</string>
+    <string name="a11y_test_failed">Uji gagal: ketukan tidak sampai. Lihat Diagnostik.</string>
 </resources>

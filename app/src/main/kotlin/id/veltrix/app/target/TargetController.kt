@@ -9,6 +9,8 @@ import android.content.Intent
 import android.hardware.display.DisplayManager
 import android.media.AudioManager
 import android.media.projection.MediaProjectionManager
+import android.net.wifi.WifiManager
+import android.os.PowerManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -50,7 +52,11 @@ import javax.net.ssl.SSLSocket
 
 /** Target side server and session. State is confined to the main thread. */
 class TargetController private constructor(private val context: Context) : Target {
+    /** Lets the same controller come back after a dropped link without a new approval tap. */
+    private class Resumable(val fingerprint: String, val token: String, val expiry: Long)
+
     private class Session(val control: Link, val fingerprint: String, val source: String) {
+        var resumed = false
         var name = ""
         var commit = ByteArray(0)
         val serverNonce = ByteArray(32).also { SecureRandom().nextBytes(it) }
@@ -75,6 +81,11 @@ class TargetController private constructor(private val context: Context) : Targe
     private var session: Session? = null
     private var capture: ScreenCapture? = null
     private var consentPending = false
+    private var resumable: Resumable? = null
+    private val dropGrace = Runnable { endGrace() }
+    private var lastError = 0L
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var wifiLock: WifiManager.WifiLock? = null
     private var qrToken = ""
     private var qrExpiry = 0L
     private val refreshQr = Runnable { newToken(); publish() }
@@ -159,6 +170,7 @@ class TargetController private constructor(private val context: Context) : Targe
                     try {
                         client.soTimeout = 10000
                         client.tcpNoDelay = true
+                        client.sendBufferSize = 262144
                         client.startHandshake()
                         val fingerprint = Identity.peerFingerprint(client).hex()
                         main.post { if (server === socket) greet(client, fingerprint) else runCatching { client.close() } }
@@ -210,13 +222,22 @@ class TargetController private constructor(private val context: Context) : Targe
         val commit = data.bytes(32)
         val token = data.str()
         if (major != 1) return refuse(link, 4)
+        // The controller noticed a dead link before we did.
+        session?.let { old ->
+            if (old.approved && old.fingerprint == fingerprint && same(token, old.id.hex())) end(old, "lost")
+        }
         if (session != null) return refuse(link, 3)
-        if (token.isNotEmpty()) {
+        val previous = resumable
+        val resumed = previous != null && previous.fingerprint == fingerprint && now < previous.expiry && same(token, previous.token)
+        if (resumed) resumable = null // single use
+        else endGrace() // a different or new controller never inherits the previous session
+        if (!resumed && token.isNotEmpty()) {
             val valid = now < qrExpiry && MessageDigest.isEqual(token.toByteArray(), qrToken.toByteArray())
             if (!valid) { limiter.fail(source, now); return refuse(link, 5) }
             newToken() // single use
         }
         val s = Session(link, fingerprint, source)
+        s.resumed = resumed
         s.name = name.ifBlank { "?" }
         s.commit = commit
         session = s
@@ -268,6 +289,11 @@ class TargetController private constructor(private val context: Context) : Targe
                 return end(s, "auth")
             }
             s.code = NativeCore.pairingCode(Identity.ownFingerprint, s.fingerprint.chunked(2).map { it.toInt(16).toByte() }.toByteArray(), s.serverNonce, nonce)
+            if (s.resumed) {
+                AppLog.add("session resumed")
+                main.removeCallbacks(dropGrace)
+                return approve(false)
+            }
             publish()
             val open = Intent(context, id.veltrix.app.ui.TargetActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             service?.alert(context.getString(R.string.notify_pairing, s.name, s.code), open)
@@ -275,7 +301,17 @@ class TargetController private constructor(private val context: Context) : Targe
             return
         }
         val access = VeltrixAccessibilityService.instance
+        if (type in Msg.POINTER_GESTURE..Msg.NAV_ACTION || type == Msg.POINTER) {
+            when {
+                access == null -> return remoteError(if (accessibilityEnabled()) 2 else 1)
+                !context.getSystemService(PowerManager::class.java).isInteractive -> return remoteError(5)
+            }
+        }
+        if ((type == Msg.TEXT_COMMIT || type == Msg.KEY_ACTION) && access == null && VeltrixImeService.instance == null) {
+            return remoteError(if (accessibilityEnabled()) 2 else 1)
+        }
         when (type) {
+            Msg.POINTER -> access?.pointer(data.get().toInt(), data.float, data.float)
             Msg.POINTER_GESTURE -> access?.gesture(data.get().toInt(), data.float, data.float)
             Msg.STROKE -> {
                 val drag = data.get().toInt() == 2
@@ -369,7 +405,7 @@ class TargetController private constructor(private val context: Context) : Targe
 
     private fun capabilities(): Int {
         var c = Capability.SCREEN or Capability.FILE or Capability.MEDIA
-        if (accessibilityEnabled()) c = c or Capability.TOUCH or Capability.TEXT
+        if (accessibilityRunning()) c = c or Capability.TOUCH or Capability.TEXT or Capability.POINTER
         if (VeltrixImeService.instance != null) c = c or Capability.TEXT
         if (clipboardSync) c = c or Capability.CLIPBOARD
         return c
@@ -388,6 +424,7 @@ class TargetController private constructor(private val context: Context) : Targe
         if (remember) store.save(SavedDevice(s.fingerprint, s.name, s.source, 0, System.currentTimeMillis()))
         store.log(s.name, "connected")
         service?.clearAlert()
+        holdLocks(true)
         publish()
     }
 
@@ -399,7 +436,7 @@ class TargetController private constructor(private val context: Context) : Targe
     }
 
     override fun stopSession() {
-        val s = session ?: return
+        val s = session ?: return endGrace()
         s.control.send(Msg.SESSION_STOP)
         end(s, "stopped")
     }
@@ -409,13 +446,57 @@ class TargetController private constructor(private val context: Context) : Targe
         session = null
         store.log(s.name, event)
         consentPending = false
-        stopCapture(false)
+        VeltrixAccessibilityService.instance?.release()
+        if (event == "lost" && s.approved) {
+            // Screen sharing consent survives a short drop, but nothing is captured meanwhile.
+            resumable = Resumable(s.fingerprint, s.id.hex(), SystemClock.elapsedRealtime() + GRACE_MS)
+            capture?.pause()
+            main.removeCallbacks(dropGrace)
+            main.postDelayed(dropGrace, GRACE_MS)
+        } else {
+            endGrace()
+        }
         files.interrupt()
         s.video?.close()
         s.file?.close()
         s.control.close()
+        holdLocks(false)
         service?.clearAlert()
         publish()
+    }
+
+    private fun endGrace() {
+        main.removeCallbacks(dropGrace)
+        resumable = null
+        if (session == null) stopCapture(false)
+    }
+
+    /** CPU and Wi-Fi stay awake only while an approved controller is connected. */
+    private fun holdLocks(hold: Boolean) {
+        if (hold) {
+            if (wakeLock == null) {
+                wakeLock = context.getSystemService(PowerManager::class.java)
+                    .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "veltrix:target").apply { setReferenceCounted(false) }
+                wifiLock = context.getSystemService(WifiManager::class.java)
+                    .createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "veltrix:target").apply { setReferenceCounted(false) }
+            }
+            wakeLock?.acquire(4 * 60 * 60 * 1000L)
+            wifiLock?.acquire()
+        } else {
+            wakeLock?.takeIf { it.isHeld }?.release()
+            wifiLock?.takeIf { it.isHeld }?.release()
+        }
+    }
+
+    private fun same(a: String, b: String) = a.isNotEmpty() && MessageDigest.isEqual(a.toByteArray(), b.toByteArray())
+
+    /** Tells the controller why its action did nothing (at most once per 2 s). */
+    fun remoteError(code: Int) {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastError < 2000) return
+        lastError = now
+        AppLog.add("action not performed, reason $code")
+        session?.takeIf { it.approved }?.control?.send(Msg.ERROR, payload { writeShort(code); str("", 8) })
     }
 
     override fun disable() {
@@ -428,6 +509,7 @@ class TargetController private constructor(private val context: Context) : Targe
 
     private fun shutdown() {
         stopSession()
+        endGrace()
         discovery.unregister()
         runCatching { server?.close() }
         server = null
@@ -445,8 +527,11 @@ class TargetController private constructor(private val context: Context) : Targe
     override fun revoke(fingerprint: String) {
         store.forget(fingerprint)
         if (session?.fingerprint == fingerprint) stopSession()
+        if (resumable?.fingerprint == fingerprint) endGrace()
         publish()
     }
+
+    override fun accessibilityRunning() = VeltrixAccessibilityService.instance != null
 
     override fun accessibilityEnabled(): Boolean {
         if (VeltrixAccessibilityService.instance != null) return true
@@ -467,6 +552,7 @@ class TargetController private constructor(private val context: Context) : Targe
 
     companion object {
         private const val PORT = 47113
+        private const val GRACE_MS = 120_000L
         @SuppressLint("StaticFieldLeak") // application context only
         private var instance: TargetController? = null
 
@@ -474,6 +560,8 @@ class TargetController private constructor(private val context: Context) : Targe
             instance ?: TargetController(context.applicationContext).also { instance = it }
 
         fun get(context: Context): Target = hub(context)
+
+        fun gestureFailed(code: Int) { instance?.remoteError(code) }
 
         fun capabilitiesChanged() {
             instance?.let { it.main.post { it.sendCapabilities(); it.publish() } }

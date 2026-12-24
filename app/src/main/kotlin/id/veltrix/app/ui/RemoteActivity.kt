@@ -50,7 +50,12 @@ class RemoteActivity : BaseActivity(), ControllerListener {
 
     override fun onStart() { super.onStart(); client.addListener(this) }
     override fun onStop() { client.removeListener(this); super.onStop() }
-    override fun onState(state: LinkState) { if (state !is LinkState.Connected) finish() }
+    override fun onState(state: LinkState) {
+        if (state is LinkState.Reconnecting) Toast.makeText(this, getString(R.string.reconnecting, state.attempt), Toast.LENGTH_SHORT).show()
+        else if (state !is LinkState.Connected) finish()
+    }
+
+    override fun onRemoteError(code: Int) = Toast.makeText(this, remoteErrorText(code), Toast.LENGTH_LONG).show()
 
     override fun onClipboard(text: String) {
         if (Prefs.of(this).getBoolean("clipboard", false)) {

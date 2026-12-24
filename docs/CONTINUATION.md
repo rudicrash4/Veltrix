@@ -9,9 +9,10 @@ Jika sesi terhenti: baca file ini, `git log`, lalu hasil CI terakhir, kemudian l
 - Delay mouse Bluetooth: setiap gerakan jadi satu report yang antre tanpa digabung.
 
 ## Tahap
-- [ ] A. Rust: pesan pointer (mouse Wi-Fi), antrean video pendek
-- [ ] B. Trackpad bersama + scroll strip, penggabungan report BT, keyboard PC (landscape/portrait)
-- [ ] C. Stabilitas: foreground service pengendali, lock, resume sesi, bitrate adaptif
-- [ ] D. Accessibility: status nyata, diagnostik, laporan error ke pengendali, kursor di target, mouse Wi-Fi
+- [x] A. Rust: pesan pointer (mouse Wi-Fi), antrean video pendek
+- [x] B. Trackpad bersama + scroll strip, penggabungan report BT, keyboard PC (landscape/portrait)
+- [x] C. Stabilitas: foreground service pengendali, lock, resume sesi, bitrate adaptif
+- [x] D. Accessibility: status nyata, diagnostik, laporan error ke pengendali, kursor di target, mouse Wi-Fi
 - [ ] E. Test: unit, smoke JNI di CI, instrumented end-to-end di emulator
 - [ ] F. Versi 0.2.0, CHANGELOG, dokumentasi, rilis
+Status: A-D ditulis; sedang menunggu hasil kompilasi CI.

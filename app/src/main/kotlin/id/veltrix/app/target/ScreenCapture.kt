@@ -11,9 +11,11 @@ import android.media.projection.MediaProjection
 import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.SystemClock
 import android.view.Display
 import android.view.Surface
 import id.veltrix.app.core.AppLog
+import id.veltrix.app.net.Bitrate
 import id.veltrix.app.net.Link
 import id.veltrix.app.net.Msg
 import id.veltrix.app.net.payload
@@ -63,6 +65,7 @@ class ScreenCapture(
     fun start(link: Link, config: StreamConfig): Boolean {
         this.link = link
         this.config = config
+        restarts = 0
         return restart()
     }
 
@@ -82,10 +85,12 @@ class ScreenCapture(
                 setFloat(MediaFormat.KEY_MAX_FPS_TO_ENCODER, config.fps.toFloat())
                 setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
                 setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, 500_000L)
+                setInteger(MediaFormat.KEY_LATENCY, 1)
+                setInteger(MediaFormat.KEY_PRIORITY, 0)
             }
             val encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
             codec = encoder
-            encoder.setCallback(Output(link, width, height), codecHandler)
+            encoder.setCallback(Output(link, width, height, config.bitrateKbps * 1000), codecHandler)
             encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             val input = encoder.createInputSurface()
             surface = input
@@ -106,12 +111,18 @@ class ScreenCapture(
         }
     }
 
-    private inner class Output(private val link: Link, private val width: Int, private val height: Int) : MediaCodec.Callback() {
+    private var restarts = 0
+
+    private inner class Output(private val link: Link, private val width: Int, private val height: Int, bitrate: Int) : MediaCodec.Callback() {
         private var waitKey = false
+        private val rate = Bitrate(bitrate)
 
         override fun onInputBufferAvailable(c: MediaCodec, index: Int) {}
         override fun onOutputFormatChanged(c: MediaCodec, format: MediaFormat) {}
-        override fun onError(c: MediaCodec, e: MediaCodec.CodecException) { AppLog.add("encoder error ${e.errorCode}") }
+        override fun onError(c: MediaCodec, e: MediaCodec.CodecException) {
+            AppLog.add("encoder error ${e.errorCode}")
+            main.post { if (config != null && restarts++ < 2) restart() }
+        }
 
         override fun onOutputBufferAvailable(c: MediaCodec, index: Int, info: MediaCodec.BufferInfo) {
             try {
@@ -131,6 +142,9 @@ class ScreenCapture(
                 // A full queue means the network is behind: skip to a fresh keyframe instead of building lag.
                 if (!sent && !waitKey) c.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0) })
                 waitKey = !sent
+                rate.onFrame(!sent, SystemClock.elapsedRealtime())?.let {
+                    c.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_VIDEO_BITRATE, it) })
+                }
             } catch (e: IllegalStateException) {
                 // Encoder released while a callback was in flight.
             }

@@ -8,6 +8,7 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import id.veltrix.app.R
+import id.veltrix.app.api.Capability
 import id.veltrix.app.api.Controller
 import id.veltrix.app.api.ControllerListener
 import id.veltrix.app.api.FailReason
@@ -122,8 +123,17 @@ class DevicesActivity : BaseActivity(), ControllerListener {
                 if (state.needsConfirm) status.button(R.string.codes_match) { client.confirmCode() }
                 status.button(getString(android.R.string.cancel)) { client.disconnect() }
             }
+            is LinkState.Reconnecting -> {
+                status.label(getString(R.string.reconnecting, state.attempt), 18f)
+                status.button(getString(android.R.string.cancel)) { client.disconnect() }
+            }
             is LinkState.Connected -> {
                 status.label(getString(R.string.hid_connected, state.name), 18f)
+                if (state.capabilities and Capability.POINTER != 0) {
+                    status.button(R.string.mouse_only) {
+                        startActivity(Intent(this, TouchpadActivity::class.java).putExtra("wifi", true))
+                    }
+                } else status.label(getString(R.string.no_accessibility))
                 status.button(R.string.screen_control) { startActivity(Intent(this, ScreenActivity::class.java)) }
                 status.button(R.string.remote_keys) { startActivity(Intent(this, RemoteActivity::class.java)) }
                 status.button(R.string.files) { startActivity(Intent(this, FilesActivity::class.java)) }

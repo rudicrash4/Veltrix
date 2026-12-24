@@ -22,6 +22,7 @@ import id.veltrix.app.target.TargetController
 class TargetActivity : BaseActivity() {
     private lateinit var target: Target
     private val listener: (TargetStatus) -> Unit = { render(it) }
+    private var testResult = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -52,8 +53,7 @@ class TargetActivity : BaseActivity() {
             if (s.enabled) target.disable() else enable()
         }
         c.label(getString(R.string.permissions), 18f)
-        c.label(getString(R.string.capability_touch, state(target.accessibilityEnabled())))
-        c.button(R.string.open_accessibility) { explain(R.string.accessibility_why, Settings.ACTION_ACCESSIBILITY_SETTINGS) }
+        accessibility(c)
         c.label(getString(R.string.capability_ime, state(target.imeEnabled())))
         c.button(R.string.open_ime) { explain(R.string.ime_why, Settings.ACTION_INPUT_METHOD_SETTINGS) }
         c.label(getString(R.string.capability_screen))
@@ -78,6 +78,41 @@ class TargetActivity : BaseActivity() {
         val trusted = target.trustedControllers()
         if (trusted.isNotEmpty()) c.label(getString(R.string.saved_devices), 18f)
         trusted.forEach { d -> c.button(getString(R.string.revoke, d.name)) { target.revoke(d.fingerprint) } }
+    }
+
+    private fun accessibility(c: android.widget.LinearLayout) {
+        val enabled = target.accessibilityEnabled()
+        val running = target.accessibilityRunning()
+        val label = if (running) R.string.a11y_running else if (enabled) R.string.a11y_not_running else R.string.a11y_off
+        c.label(getString(R.string.capability_touch, getString(label)))
+        if (enabled && !running) c.label(getString(R.string.a11y_restart_help))
+        if (!running && Restriction.likely(this)) {
+            c.label(getString(R.string.restricted_help))
+            c.button(R.string.open_app_info) {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", packageName, null)))
+            }
+        }
+        c.button(R.string.open_accessibility) { explain(R.string.accessibility_why, Settings.ACTION_ACCESSIBILITY_SETTINGS) }
+        if (!running) return
+        // Self test: the service taps this button exactly as a remote command would.
+        var clicked = false
+        val probe = c.button(R.string.a11y_test) {
+            clicked = true
+        }
+        if (testResult != 0) c.label(getString(testResult))
+        c.button(R.string.a11y_test_run) {
+            val service = id.veltrix.app.target.VeltrixAccessibilityService.instance ?: return@button
+            val at = IntArray(2).also { probe.getLocationOnScreen(it) }
+            val size = android.graphics.Point()
+            @Suppress("DEPRECATION")
+            windowManager.defaultDisplay.getRealSize(size)
+            clicked = false
+            service.gesture(1, (at[0] + probe.width / 2f) / (size.x - 1), (at[1] + probe.height / 2f) / (size.y - 1))
+            probe.postDelayed({
+                testResult = if (clicked) R.string.a11y_test_ok else R.string.a11y_test_failed
+                render(target.status)
+            }, 1500)
+        }
     }
 
     private fun state(on: Boolean) = getString(if (on) R.string.granted else R.string.permission_required)

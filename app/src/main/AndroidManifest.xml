@@ -10,6 +10,7 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
@@ -50,6 +51,8 @@
         <activity android:name=".ui.QrScanActivity" android:screenOrientation="portrait" />
         <activity android:name=".target.ProjectionConsentActivity" android:excludeFromRecents="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <service android:name=".net.ControllerService" android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
         <service android:name=".target.TargetService" android:exported="false"
             android:foregroundServiceType="connectedDevice|mediaProjection" />
         <service android:name=".target.VeltrixAccessibilityService" android:exported="false"

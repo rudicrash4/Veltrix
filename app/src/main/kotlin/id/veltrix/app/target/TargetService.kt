@@ -63,7 +63,7 @@ class TargetService : Service() {
         manager.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.channel_target), NotificationManager.IMPORTANCE_LOW))
         val name = TargetController.hub(this).status.connectedName
         val text = when {
-            projecting -> getString(R.string.notify_streaming, name.orEmpty())
+            projecting && name != null -> getString(R.string.notify_streaming, name)
             name != null -> getString(R.string.notify_connected, name)
             else -> getString(R.string.notify_waiting)
         }
