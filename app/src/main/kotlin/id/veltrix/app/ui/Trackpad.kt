@@ -51,7 +51,7 @@ private fun Context.holdButton(label: Int, mask: Int, sink: PointerSink) = Butto
 
 /** Move, tap, two-finger tap (right click), two-finger scroll, tap-then-drag (hold). */
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
-private class TrackpadView(context: Context, private val sink: PointerSink, private val sensitivity: Float) : View(context) {
+internal class TrackpadView(context: Context, private val sink: PointerSink, private val sensitivity: Float) : View(context) {
     private val slop = ViewConfiguration.get(context).scaledTouchSlop / 2
     private val density = resources.displayMetrics.density
     private val restX = Accumulator()
@@ -112,8 +112,8 @@ private class TrackpadView(context: Context, private val sink: PointerSink, priv
             MotionEvent.ACTION_UP -> {
                 val tap = !moved && e.eventTime - downTime < 250
                 if (dragging) {
+                    // For a quick second tap this press and release is the second click.
                     sink.button(1, false)
-                    if (tap) sink.click(1) // second tap of a double click
                     dragging = false
                 } else if (tap) {
                     sink.click(if (fingers >= 2) 2 else 1)

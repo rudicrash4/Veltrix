@@ -5,6 +5,9 @@ adb shell settings put global window_animation_scale 0
 adb logcat -c
 gradle --stacktrace connectedDebugAndroidTest > instrumented.log 2>&1
 status=$?
+echo "--- screenshots"
+adb logcat -d -s VShot:I -v raw
+echo "--- end screenshots"
 adb logcat -d -s Veltrix:* AndroidRuntime:E TestRunner:* > logcat.log || true
 if [ "$status" -ne 0 ]; then
   {

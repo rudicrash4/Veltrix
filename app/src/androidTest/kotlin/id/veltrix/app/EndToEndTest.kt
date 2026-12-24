@@ -185,6 +185,17 @@ class EndToEndTest {
         await("transfer", 60) { client.files.list().first().state == TransferState.COMPLETED }
         assertArrayEquals(source.readBytes(), destination.readBytes())
 
+        // --- the self test offered on the Target screen reports success
+        val targetScreen = launch("id.veltrix.app.ui.TargetActivity") { addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK) }
+        val content = targetScreen.findViewById<ViewGroup>(android.R.id.content)
+        fun button(res: Int) = buttons(content).firstOrNull { it.text == app.getString(res) }
+        await("test button") { button(R.string.a11y_test_run) != null }
+        main { button(R.string.a11y_test_run)!!.let { it.requestRectangleOnScreen(android.graphics.Rect(0, 0, it.width, it.height), true) } }
+        SystemClock.sleep(1000)
+        main { button(R.string.a11y_test_run)!!.performClick() }
+        SystemClock.sleep(2500)
+        main { assertTrue("self test passed", texts(content).contains(app.getString(R.string.a11y_test_ok))) }
+
         // --- explicit disconnect does not reconnect
         main { client.disconnect() }
         await("target idle") { target.status.connectedName == null }
@@ -208,6 +219,61 @@ class EndToEndTest {
             instrumentation.waitForIdleSync()
             main { activity.finish() }
         }
+    }
+
+    private fun texts(view: View): List<String> = when (view) {
+        is android.widget.TextView -> listOf(view.text.toString())
+        is ViewGroup -> (0 until view.childCount).flatMap { texts(view.getChildAt(it)) }
+        else -> emptyList()
+    }
+
+    @Test fun doubleTapOnTrackpadIsExactlyTwoClicks() {
+        val log = ArrayList<String>()
+        val sink = object : id.veltrix.app.ui.PointerSink {
+            override fun move(dx: Int, dy: Int) {}
+            override fun button(mask: Int, down: Boolean) { log.add("$mask$down") }
+            override fun scroll(steps: Int) {}
+        }
+        val activity = launch("id.veltrix.app.ui.MainActivity")
+        main {
+            val pad = id.veltrix.app.ui.TrackpadView(activity, sink, 1.5f)
+            var time = SystemClock.uptimeMillis()
+            repeat(2) {
+                for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+                    val e = MotionEvent.obtain(time, time, action, 100f, 100f, 0)
+                    pad.onTouchEvent(e)
+                    e.recycle()
+                    time += 40
+                }
+            }
+            activity.finish()
+        }
+        assertEquals(listOf("1true", "1false", "1true", "1false"), log)
+    }
+
+    /** Emits a small JPEG through logcat so the layout can be reviewed from CI logs. */
+    private fun screenshot(name: String) {
+        SystemClock.sleep(800)
+        val full = automation.takeScreenshot() ?: return
+        val scale = 900f / maxOf(full.width, full.height)
+        val small = android.graphics.Bitmap.createScaledBitmap(full, (full.width * scale).toInt(), (full.height * scale).toInt(), true)
+        val bytes = java.io.ByteArrayOutputStream().also { small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 55, it) }.toByteArray()
+        android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP).chunked(3000).forEach {
+            android.util.Log.i("VShot", "$name $it")
+            SystemClock.sleep(20)
+        }
+    }
+
+    @Test fun screenshots() {
+        val pad = launch("id.veltrix.app.ui.TouchpadActivity")
+        screenshot("touchpad")
+        main { pad.finish() }
+        val keyboard = launch("id.veltrix.app.ui.KeyboardActivity")
+        screenshot("keyboard-portrait")
+        main { keyboard.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
+        SystemClock.sleep(1500)
+        screenshot("keyboard-landscape")
+        main { keyboard.finish() }
     }
 
     /** Direct Touch on the controller: finger positions on the preview become target coordinates. */
