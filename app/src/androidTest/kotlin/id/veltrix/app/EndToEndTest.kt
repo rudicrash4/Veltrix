@@ -59,7 +59,9 @@ class EndToEndTest {
             if (main(condition)) return
             SystemClock.sleep(100)
         }
-        throw AssertionError("timed out waiting for $what")
+        val service = id.veltrix.app.target.VeltrixAccessibilityService
+        throw AssertionError("timed out waiting for $what; gestures ok=${service.completed} cancelled=${service.cancelled} " +
+            "rejected=${service.rejected}; log: ${id.veltrix.app.core.AppLog.dump().takeLast(1200)}")
     }
 
     private fun launch(cls: String, extras: Intent.() -> Unit = {}): Activity =
@@ -83,7 +85,7 @@ class EndToEndTest {
         shell("pm grant ${app.packageName} android.permission.POST_NOTIFICATIONS")
         shell("wm dismiss-keyguard")
 
-        val activity = launch("id.veltrix.app.ui.MainActivity")
+        launch("id.veltrix.app.ui.MainActivity")
         val target: Target = main { TargetController.get(app) }
         val client: Controller = main { ControllerClient.get(app) }
         await("accessibility service") { target.accessibilityRunning() }
@@ -102,6 +104,9 @@ class EndToEndTest {
         await("connected") { client.state is LinkState.Connected }
 
         // --- input reaches a real window through AccessibilityService
+        // Pairing brought the Target Mode screen to the front; put a fresh window on top for the probe.
+        val activity = launch("id.veltrix.app.ui.MainActivity") { addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK) }
+        SystemClock.sleep(1000)
         val probe = main {
             @Suppress("DEPRECATION") activity.windowManager.defaultDisplay.getRealSize(size)
             Probe(activity).also { activity.setContentView(it) }
