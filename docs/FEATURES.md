@@ -19,7 +19,7 @@ Bluetooth HID is the mode intended to behave like a physical keyboard. In Wi-Fi 
 
 ## Mouse boundary
 
-Wi-Fi mouse mode is not a privileged system mouse driver. It renders a pointer on the controller's preview and converts clicks, drags, and scrolling into supported target gestures. App-specific behavior may vary.
+Wi-Fi mouse mode is not a privileged system mouse driver. It renders a pointer on the controller's preview, or in "Mouse only" mode as an Accessibility overlay on the target, and converts clicks, drags, and scrolling into supported target gestures. App-specific behavior may vary.
 
 ## Screen boundary
 

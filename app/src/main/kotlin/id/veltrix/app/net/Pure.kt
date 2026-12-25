@@ -54,3 +54,30 @@ class RateLimiter(private val limit: Int = 5, private val windowMs: Long = 60_00
         failures.getOrPut(source) { ArrayList() }.add(now)
     }
 }
+
+/** Delays between automatic resume attempts; the target keeps the session resumable for 120 s. */
+object Backoff {
+    private val DELAYS = longArrayOf(500, 1500, 3000, 6000, 10000, 15000)
+    /** null when the attempts are used up. `attempt` starts at 0. */
+    fun delay(attempt: Int): Long? = DELAYS.getOrNull(attempt)
+}
+
+/** Bitrate control for the video sender: cut quickly when frames drop, recover slowly. */
+class Bitrate(private val target: Int, private val floor: Int = 300_000) {
+    var current = target
+        private set
+    private var changed = 0L
+
+    /** Returns the new bitrate, or null if unchanged. */
+    fun onFrame(dropped: Boolean, now: Long): Int? {
+        val next = when {
+            dropped && now - changed >= 1000 -> maxOf(minOf(floor, target), current / 10 * 7)
+            !dropped && now - changed >= 4000 -> minOf(target, current + target / 10)
+            else -> return null
+        }
+        if (next == current) return null
+        current = next
+        changed = now
+        return next
+    }
+}

@@ -103,6 +103,10 @@ fn check(kind: u8, r: &mut R) -> Option<bool> {
             r.str(4096)?;
         }
         22 => ok = r.in_range(1, 6)?,
+        23 => {
+            ok = r.in_range(1, 7)?;
+            ok &= r.f32_in(-1.0, 1.0)? & r.f32_in(-1.0, 1.0)?;
+        }
         24 => {
             r.u32()?;
             ok = r.in_range(0, 3)?;
@@ -254,6 +258,16 @@ mod tests {
         offer.extend([0, 4]);
         offer.extend(b"a/..");
         assert!(!validate(48, &offer));
+    }
+
+    #[test]
+    fn pointer_message() {
+        let mut m = vec![1];
+        m.extend(f(0.1));
+        m.extend(f(-1.0));
+        assert!(validate(23, &m));
+        m[0] = 8;
+        assert!(!validate(23, &m));
     }
 
     #[test]

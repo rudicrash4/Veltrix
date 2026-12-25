@@ -36,7 +36,13 @@ Video transport must also be encrypted and authenticated; final implementation d
 - Show the connected controller identity inside Target Mode.
 - Provide Stop Session in the notification and in the app.
 - Stop capture and close sockets when user stops, permissions are revoked, or session expires.
-- No automatic unattended reconnect.
+- No unattended reconnect, except resuming an approved session as below.
+
+### Decision: session resume (0.2.0)
+- **Context:** short Wi-Fi drops ended the session and needed a new approval on the target.
+- **Options:** (a) require approval every time; (b) allow a short, single-use resume bound to the controller certificate and the previous session id.
+- **Choice:** (b), 120 s window. TLS mutual authentication still applies and a new session id is issued.
+- **Trade-off:** someone holding the controller phone can continue the session within the window without the target user tapping again. Stopping the session, revoking the device or disabling Target Mode prevents it. Screen capture consent remains governed by Android.
 
 ## 5. Data minimization
 

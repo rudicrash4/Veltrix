@@ -10,7 +10,7 @@ import javax.net.ssl.SSLSocket
 
 /**
  * One TLS connection: a reader thread and a writer thread draining a bounded priority queue.
- * The writer sends a heartbeat after 5 s of idleness; 15 s without input drops the link.
+ * The writer sends a heartbeat after 3 s of idleness; 20 s without input drops the link.
  */
 class Link(
     val socket: SSLSocket,
@@ -50,7 +50,7 @@ class Link(
         try {
             val out = socket.outputStream
             while (true) {
-                var frame = NativeCore.queuePop(queue, 5000)
+                var frame = NativeCore.queuePop(queue, 3000)
                 if (frame == null) {
                     if (closed.get()) break
                     frame = NativeCore.encodeFrame(Msg.HEARTBEAT, seq.getAndIncrement(), ByteArray(0))
@@ -70,7 +70,7 @@ class Link(
     private fun read() {
         val decoder = NativeCore.decoderNew(maxFrame)
         try {
-            socket.soTimeout = 15000
+            socket.soTimeout = 20000
             val input = socket.inputStream
             val buffer = ByteArray(65536)
             while (!closed.get()) {

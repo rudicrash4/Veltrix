@@ -4,7 +4,7 @@
 
 Veltrix is an Android application for controlling one Android device from another over Bluetooth HID or a local Wi-Fi network. It is designed around explicit consent on the target device, low memory use, and no root requirement.
 
-> **Project status: first implementation (0.1.0), not yet tested on physical devices.** It builds, passes unit tests and lint in GitHub Actions and produces APKs. See [implementation status](docs/STATUS.md) before relying on any feature.
+> **Project status: 0.2.0. Changes since 0.1.0 pass unit and emulator tests (Android 15/16) but have not been tested on physical devices.** See the [changelog](CHANGELOG.md) and [implementation status](docs/STATUS.md) before relying on any feature.
 
 ## Connection modes
 

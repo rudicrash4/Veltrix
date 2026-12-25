@@ -38,6 +38,7 @@ class ScreenActivity : BaseActivity(), ControllerListener, TextureView.SurfaceTe
     private var frameW = 0
     private var frameH = 0
     private var started = false
+    private var lost = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -129,7 +130,15 @@ class ScreenActivity : BaseActivity(), ControllerListener, TextureView.SurfaceTe
         return true
     }
 
-    override fun onState(state: LinkState) { if (state !is LinkState.Connected) finish() }
+    override fun onState(state: LinkState) {
+        when (state) {
+            is LinkState.Connected -> if (lost) { lost = false; restart() }
+            is LinkState.Reconnecting -> { lost = true; status.text = getString(R.string.reconnecting, state.attempt) }
+            else -> finish()
+        }
+    }
+
+    override fun onRemoteError(code: Int) { status.setText(remoteErrorText(code)) }
 
     override fun onStream(state: StreamState) {
         status.setText(when (state) {
@@ -149,7 +158,7 @@ class ScreenActivity : BaseActivity(), ControllerListener, TextureView.SurfaceTe
 
 /** Turns touches into commands, either at the touched point or at a controller-side pointer. */
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
-private class TouchOverlay(context: Context, private val client: Controller) : View(context) {
+internal class TouchOverlay(context: Context, private val client: Controller) : View(context) {
     var mouse = false
         set(value) { field = value; invalidate() }
     private var frameW = 0

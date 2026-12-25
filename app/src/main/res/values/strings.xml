@@ -145,4 +145,27 @@
     <string name="qr_code">Pairing QR code</string>
     <string name="revoke">Revoke %1$s</string>
     <string name="scan_hint">Point the camera at the QR code on the other phone.</string>
+    <string name="scroll_strip">Scroll strip</string>
+    <string name="rotate">Rotate</string>
+    <string name="long_press">Long press</string>
+    <string name="mouse_only">Mouse only</string>
+    <string name="wifi_mouse_note">A pointer appears on the other phone. Right click is a long press.</string>
+    <string name="reconnecting">Connection lost. Reconnecting (attempt %1$d)…</string>
+    <string name="notify_controlling">Controlling another phone</string>
+    <string name="channel_controller">Controller session</string>
+    <string name="remote_a11y_off">The other phone has not enabled Veltrix in Accessibility.</string>
+    <string name="remote_a11y_dead">Accessibility is on but not running on the other phone. Turn it off and on again there.</string>
+    <string name="remote_rejected">The other phone refused the action.</string>
+    <string name="remote_cancelled">The action was cancelled, for example because someone touched the other phone.</string>
+    <string name="remote_locked">The other phone\'s screen is off.</string>
+    <string name="a11y_running">running</string>
+    <string name="a11y_off">off</string>
+    <string name="a11y_not_running">enabled but not running</string>
+    <string name="a11y_restart_help">Turn the Veltrix accessibility service off and on again. If it keeps stopping, exclude Veltrix from battery optimisation.</string>
+    <string name="restricted_help">This app was installed from a file, so Android may block Accessibility (\"Restricted setting\"). To allow it yourself: 1) try to enable Veltrix in Accessibility once, 2) open App info, 3) tap the ⋮ menu and choose Allow restricted settings, 4) enable it again. If your phone has no such option, the system or maker does not permit it and touch control is unavailable.</string>
+    <string name="open_app_info">Open App info</string>
+    <string name="a11y_test">Test target</string>
+    <string name="a11y_test_run">Test Accessibility</string>
+    <string name="a11y_test_ok">Test passed: the service can tap.</string>
+    <string name="a11y_test_failed">Test failed: no tap arrived. See Diagnostics.</string>
 </resources>

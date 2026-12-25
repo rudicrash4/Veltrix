@@ -28,6 +28,8 @@ class VideoDecoder(surface: Surface, width: Int, height: Int, csd: ByteArray) {
         }, Handler(thread.looper))
         val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height)
         format.setByteBuffer("csd-0", java.nio.ByteBuffer.wrap(csd))
+        if (android.os.Build.VERSION.SDK_INT >= 30) format.setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
+        format.setInteger(MediaFormat.KEY_PRIORITY, 0)
         codec.configure(format, surface, null, 0)
         codec.start()
     }

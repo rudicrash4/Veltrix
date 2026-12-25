@@ -28,7 +28,11 @@ import javax.net.ssl.SSLSocket
 
 /** Controller side of a Wi-Fi session. State is confined to the main thread. */
 class ControllerClient private constructor(private val context: Context) : Controller {
-    private class Session(val peer: Peer, val remember: Boolean) {
+    /** Present on automatic reconnect attempts. `peer.qrToken` carries the previous session id. */
+    private data class Resume(val peer: Peer, val name: String, val remember: Boolean, val attempt: Int)
+
+    private class Session(val peer: Peer, val remember: Boolean, val resume: Resume? = null) {
+        var videoRetries = 0
         var control: Link? = null
         var file: Link? = null
         @Volatile var video: Link? = null
@@ -47,6 +51,7 @@ class ControllerClient private constructor(private val context: Context) : Contr
     private val discovery by lazy { Discovery(context) }
     private var session: Session? = null
     private var videoRequest: Pair<Surface, ByteArray>? = null
+    private var retry: Runnable? = null
     @Volatile private var surface: Surface? = null
     private var decoder: VideoDecoder? = null
     private val decoderLock = Any()
@@ -63,6 +68,12 @@ class ControllerClient private constructor(private val context: Context) : Contr
 
     private fun set(s: LinkState) {
         state = s
+        // Keeps the process and Wi-Fi awake for as long as a session exists.
+        when (s) {
+            is LinkState.Connected -> ControllerService.start(context)
+            is LinkState.Idle, is LinkState.Failed -> ControllerService.stop(context)
+            else -> {}
+        }
         emit { it.onState(s) }
     }
 
@@ -92,9 +103,13 @@ class ControllerClient private constructor(private val context: Context) : Contr
     override fun connect(peer: Peer, remember: Boolean) {
         disconnect()
         if (!QrLink.isLocal(peer.host)) return set(LinkState.Failed(FailReason.UNREACHABLE, peer.host))
-        val s = Session(peer, remember)
-        session = s
         set(LinkState.Connecting(peer.name))
+        open(Session(peer, remember))
+    }
+
+    private fun open(s: Session) {
+        val peer = s.peer
+        session = s
         io.execute {
             try {
                 val socket = openSocket(peer, peer.fingerprint)
@@ -130,7 +145,7 @@ class ControllerClient private constructor(private val context: Context) : Contr
                     s.name = name
                     // QR and saved devices are already pinned by fingerprint.
                     s.confirmed = s.peer.fingerprint != null
-                    set(LinkState.AwaitingApproval(name, code, !s.confirmed))
+                    if (s.resume == null) set(LinkState.AwaitingApproval(name, code, !s.confirmed))
                 }
             } else main.post { if (session === s) onControl(s, type, data) }
         }, { main.post { fail(s, FailReason.LOST) } })
@@ -143,7 +158,7 @@ class ControllerClient private constructor(private val context: Context) : Contr
             str(s.peer.qrToken.orEmpty(), 64)
         })
         // Pairing must finish within the target's 60 s window.
-        main.postDelayed({ if (session === s && state !is LinkState.Connected) fail(s, FailReason.TIMEOUT) }, 65_000)
+        main.postDelayed({ if (session === s && state !is LinkState.Connected) fail(s, FailReason.TIMEOUT) }, if (s.resume != null) 8_000 else 65_000)
     }
 
     override fun confirmCode() {
@@ -179,6 +194,10 @@ class ControllerClient private constructor(private val context: Context) : Contr
                     }
                     emit { it.onStream(stream) }
                 }
+                Msg.ERROR -> {
+                    val code = data.short.toInt()
+                    emit { it.onRemoteError(code) }
+                }
                 Msg.CLIPBOARD -> {
                     val text = String(data.bytes(data.int))
                     emit { it.onClipboard(text) }
@@ -203,7 +222,12 @@ class ControllerClient private constructor(private val context: Context) : Contr
                 lateinit var aux: Link
                 aux = link(socket, s, if (channel == 1) Msg.MAX_VIDEO else Msg.MAX_CONTROL, { type, data ->
                     if (channel == 1) onVideo(type, data) else files.handle(type, data)
-                }, { if (channel == 2) main.post { if (files.link === aux) files.interrupt() } })
+                }, {
+                    main.post {
+                        if (channel == 2) { if (files.link === aux) files.interrupt() }
+                        else reopenVideo(s, aux)
+                    }
+                })
                 main.post {
                     if (session !== s) { runCatching { socket.close() }; return@post }
                     aux.start()
@@ -215,6 +239,14 @@ class ControllerClient private constructor(private val context: Context) : Contr
                 main.post { if (session === s && channel == 1) emit { it.onStream(StreamState.OFF) } }
             }
         }
+    }
+
+    /** The video channel dropped while the session is alive: open it again a few times. */
+    private fun reopenVideo(s: Session, old: Link) {
+        if (session !== s || s.video !== old || videoRequest == null) return
+        s.video = null
+        if (s.videoRetries++ < 3) main.postDelayed({ if (session === s && videoRequest != null && s.video == null) openAux(s, 1) }, 1000)
+        else emit { it.onStream(StreamState.OFF) }
     }
 
     /** Video reader thread. */
@@ -230,7 +262,7 @@ class ControllerClient private constructor(private val context: Context) : Contr
                 decoder = runCatching { VideoDecoder(target, w, h, csd) }
                     .onFailure { AppLog.add("decoder unavailable: ${it.javaClass.simpleName}") }.getOrNull()
             }
-            main.post { emit { it.onVideoSize(w, h) } }
+            main.post { session?.videoRetries = 0; emit { it.onVideoSize(w, h) } }
         } else if (type == Msg.VIDEO_FRAME) {
             val key = data.get().toInt() == 1
             val pts = data.long
@@ -261,6 +293,8 @@ class ControllerClient private constructor(private val context: Context) : Contr
     }
 
     override fun disconnect() {
+        retry?.let { main.removeCallbacks(it) }
+        retry = null
         val s = session ?: run { if (state !is LinkState.Idle) set(LinkState.Idle); return }
         s.control?.send(Msg.SESSION_STOP)
         close(s)
@@ -270,9 +304,28 @@ class ControllerClient private constructor(private val context: Context) : Contr
 
     private fun fail(s: Session, reason: FailReason) {
         if (session !== s) return
+        val transient = reason == FailReason.LOST || reason == FailReason.UNREACHABLE || reason == FailReason.TIMEOUT
+        val plan = when {
+            reason == FailReason.LOST && state is LinkState.Connected ->
+                Resume(s.peer.copy(fingerprint = s.fingerprint, qrToken = s.sessionId.hex()), s.name, s.remember, 0)
+            transient -> s.resume
+            else -> null
+        }
         close(s)
-        store.log(s.name, reason.name.lowercase())
-        set(LinkState.Failed(reason))
+        val delay = plan?.let { Backoff.delay(it.attempt) }
+        if (plan != null && delay != null) {
+            set(LinkState.Reconnecting(plan.name, plan.attempt + 1))
+            val next = Runnable {
+                retry = null
+                open(Session(plan.peer, plan.remember, plan.copy(attempt = plan.attempt + 1)))
+            }
+            retry = next
+            main.postDelayed(next, delay)
+            return
+        }
+        val final = if (s.resume != null) FailReason.LOST else reason
+        store.log(s.name, final.name.lowercase())
+        set(LinkState.Failed(final))
     }
 
     private fun close(s: Session) {
@@ -282,6 +335,9 @@ class ControllerClient private constructor(private val context: Context) : Contr
         s.file?.close()
         s.control?.close()
     }
+
+    /** Instrumented tests close this to simulate a lost network. */
+    internal fun controlSocketForTest(): java.net.Socket? = session?.control?.socket
 
     override fun savedDevices() = store.devices()
     override fun forget(fingerprint: String) = store.forget(fingerprint)
@@ -322,6 +378,18 @@ class ControllerClient private constructor(private val context: Context) : Contr
     override fun text(value: String) {
         if (value.isNotEmpty()) input(Msg.TEXT_COMMIT, payload { str(value, 4096) })
     }
+
+    private fun pointer(action: Int, dx: Float = 0f, dy: Float = 0f) = input(Msg.POINTER, payload {
+        writeByte(action); writeFloat(dx.coerceIn(-1f, 1f)); writeFloat(dy.coerceIn(-1f, 1f))
+    })
+
+    // Trackpad units are thousandths of the target's shorter side.
+    override fun pointerMove(dx: Int, dy: Int) = pointer(1, dx / 1000f, dy / 1000f)
+    override fun pointerButton(down: Boolean) = pointer(if (down) 4 else 5)
+    override fun pointerClick() = pointer(2)
+    override fun pointerLongPress() = pointer(3)
+    override fun pointerScroll(steps: Int) = pointer(6, 0f, steps * 0.05f)
+    override fun pointerHide() = pointer(7)
 
     override fun sendClipboard(text: String) {
         val bytes = text.toByteArray()
