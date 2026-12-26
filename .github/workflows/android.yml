@@ -60,6 +60,11 @@ jobs:
           VELTRIX_KEY_PASSWORD: ${{ secrets.VELTRIX_KEY_PASSWORD }}
         run: gradle --stacktrace testDebugUnitTest lintDebug assembleDebug assembleRelease 2>&1 | tee gradle.log
         shell: bash
+      - name: APK size report
+        run: |
+          APK=$(find app/build/outputs/apk/release -name '*.apk' | head -1)
+          echo "APK bytes: $(stat -c %s "$APK")"
+          unzip -lv "$APK" | awk '$3 ~ /^[0-9]+$/ && NF>=8 {printf "%9d %9d %s\n", $1, $3, $8}' | sort -k2 -nr | head -25
       - name: Summarize errors as annotations
         if: failure()
         run: |
