@@ -29,7 +29,7 @@ abstract class HidLink(name: String) : ControlLink {
                 next
             }
             val ok = runCatching { deliver(report.id, report.body) }.getOrDefault(false)
-            if (ok) sent++ else {
+            if (ok) sent++ else if (linked) {
                 failed++
                 if (failed % 50 == 1) AppLog.add("HID report not sent (total $failed)")
             }

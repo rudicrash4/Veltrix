@@ -354,6 +354,29 @@ class EndToEndTest {
         assertEquals(0.9f, strokes[0][strokes[0].size - 2], 0.001f)
     }
 
+    /** A chosen language and theme must not freeze the orientation the screen was opened in. */
+    @Test fun languageAndThemeOverrideStillFollowsRotation() {
+        val prefs = app.getSharedPreferences("veltrix", android.content.Context.MODE_PRIVATE)
+        prefs.edit().putString("lang", "in").putString("theme", "dark").commit()
+        try {
+            val activity = control("bt", "keyboard")
+            for ((orientation, expected) in listOf(
+                ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE to 2, ActivityInfo.SCREEN_ORIENTATION_PORTRAIT to 1,
+            )) {
+                main { activity.requestedOrientation = orientation }
+                await("orientation $expected") { activity.resources.configuration.orientation == expected }
+            }
+            main {
+                val config = activity.resources.configuration
+                assertTrue("dark theme", config.uiMode and 0x30 == 0x20)
+                assertEquals("in", config.locales[0].language.let { if (it == "id") "in" else it })
+                activity.finish()
+            }
+        } finally {
+            prefs.edit().remove("lang").remove("theme").commit()
+        }
+    }
+
     @Test fun keyboardFitsLandscapeAndPortrait() {
         val activity = control("bt", "keyboard")
         val density = app.resources.displayMetrics.density

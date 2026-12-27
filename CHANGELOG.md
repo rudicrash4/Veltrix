@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.3.0
+
+Based on physical-device feedback for 0.2.0 (Samsung Galaxy A07, Oppo A18). Tested by unit and emulator tests only; **not re-tested on physical devices**.
+
+### Added
+- Bluetooth: scan for nearby devices, pair from inside the app, reconnect to the last host.
+- USB cable mode (mouse and keyboard only): this phone is the USB host and registers a HID keyboard/mouse on the other phone (Android Open Accessory 2.0). No root, nothing to install on the other phone.
+- One control screen with Mouse, Keyboard and Shortcuts tabs; switching does not drop the connection.
+- PC keyboard over Wi-Fi, Fn layer (media keys, Home/End/PgUp/PgDn, Delete).
+- Live touch on the screen view: the finger is streamed while it moves.
+- Accessibility diagnostic report that can be copied.
+- New translucent UI with vector icons.
+
+### Changed
+- HID reports are paced and motion is merged while waiting, with a bounded backlog; a low-latency QoS is requested from the Bluetooth stack.
+- The video sender stops queueing frames when the viewer falls behind.
+- The accessibility service is declared `exported="true"` as in the platform guide (only the system can bind it).
+- Only English and Indonesian resources and no unused metadata are packaged.
+
+### Fixed
+- With a language or theme chosen in Settings, screens kept the orientation and size they were opened with (a rotated keyboard stayed in portrait layout).
+- Editing without the Veltrix keyboard could use stale text and cursor position.
+- The pointer jumped by the touch slop distance when a drag started.
+- Discovery could stay stuck after being stopped during a resolve.
+
 ## 0.2.0
 
 Based on physical-device feedback for 0.1.0 (Samsung Galaxy A07, Android 16; Oppo A18). The changes below have **not** been re-tested on physical devices.
