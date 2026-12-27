@@ -14,8 +14,8 @@ android {
         applicationId = "id.veltrix.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         // CI only: lets the minified release build be smoke-tested on an x86_64 emulator.
         if (project.hasProperty("emulatorAbi")) ndk { abiFilters += "x86_64" }
@@ -45,7 +45,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    lint { abortOnError = true; checkReleaseBuilds = false }
+    // Ship only the two languages the app has, and none of the metadata it never reads.
+    androidResources { localeFilters += listOf("en", "in") }
+    packaging { resources { excludes += listOf("kotlin/**", "kotlin-tooling-metadata.json", "DebugProbesKt.bin", "META-INF/**") } }
+    lint { abortOnError = true; checkReleaseBuilds = false; textReport = true }
 }
 
 dependencies {

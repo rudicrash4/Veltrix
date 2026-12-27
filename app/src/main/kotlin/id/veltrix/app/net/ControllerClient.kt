@@ -8,6 +8,7 @@ import android.os.Looper
 import android.view.Surface
 import android.widget.Toast
 import id.veltrix.app.R
+import id.veltrix.app.api.Capability
 import id.veltrix.app.api.Controller
 import id.veltrix.app.api.ControllerListener
 import id.veltrix.app.api.FailReason
@@ -49,14 +50,14 @@ class ControllerClient private constructor(private val context: Context) : Contr
     private val listeners = ArrayList<ControllerListener>()
     private val store = Store(context, "controller")
     private val discovery by lazy { Discovery(context) }
-    private var session: Session? = null
+    @Volatile private var session: Session? = null
     private var videoRequest: Pair<Surface, ByteArray>? = null
     private var retry: Runnable? = null
     @Volatile private var surface: Surface? = null
     private var decoder: VideoDecoder? = null
     private val decoderLock = Any()
 
-    override var state: LinkState = LinkState.Idle
+    @Volatile override var state: LinkState = LinkState.Idle
         private set
     override val files = FileEngine(context, 1).apply {
         onOffer = { name -> Toast.makeText(context, context.getString(R.string.notify_file, name), Toast.LENGTH_LONG).show() }
@@ -70,8 +71,8 @@ class ControllerClient private constructor(private val context: Context) : Contr
         state = s
         // Keeps the process and Wi-Fi awake for as long as a session exists.
         when (s) {
-            is LinkState.Connected -> ControllerService.start(context)
-            is LinkState.Idle, is LinkState.Failed -> ControllerService.stop(context)
+            is LinkState.Connected -> ControllerService.start(context, "wifi")
+            is LinkState.Idle, is LinkState.Failed -> ControllerService.stop(context, "wifi")
             else -> {}
         }
         emit { it.onState(s) }
@@ -267,6 +268,7 @@ class ControllerClient private constructor(private val context: Context) : Contr
             val key = data.get().toInt() == 1
             val pts = data.long
             synchronized(decoderLock) { decoder }?.feed(data.rest(), key, pts)
+            if (has(Capability.VIDEO_ACK)) session?.control?.send(Msg.VIDEO_ACK, payload { writeLong(pts) })
         }
     }
 
@@ -390,6 +392,17 @@ class ControllerClient private constructor(private val context: Context) : Contr
     override fun pointerLongPress() = pointer(3)
     override fun pointerScroll(steps: Int) = pointer(6, 0f, steps * 0.05f)
     override fun pointerHide() = pointer(7)
+
+    override fun keyEvent(usage: Int, modifiers: Int) {
+        if (has(Capability.KEY_EVENTS)) input(Msg.KEY_EVENT, payload { writeShort(usage); writeByte(modifiers and 15) })
+    }
+
+    override fun touch(phase: Int, x: Float, y: Float) {
+        if (has(Capability.TOUCH_STREAM)) input(Msg.TOUCH_STREAM, payload { writeByte(phase); writeFloat(unit(x)); writeFloat(unit(y)) })
+    }
+
+    /** A message the peer does not know closes the link, so new ones are only sent when announced. */
+    private fun has(capability: Int) = ((state as? LinkState.Connected)?.capabilities ?: 0) and capability != 0
 
     override fun sendClipboard(text: String) {
         val bytes = text.toByteArray()

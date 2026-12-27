@@ -34,9 +34,12 @@ All integers big-endian. `str` = u16 byte length + UTF-8. `f32` coordinates are 
 |25|STREAM_CONFIG|C>T|u8 action (1 start/update, 2 stop), u16 maxShortSide (240..1080), u8 fps (5..60), u32 bitrateKbps (200..20000)|
 |26|STREAM_STATUS|T>C|u8 state (1 waiting consent, 2 active, 3 denied, 4 stopped)|
 |27|CLIPBOARD|both|u32 byte length (<=65536) + UTF-8|
+|28|KEY_EVENT|C>T|u16 HID keyboard usage (1..0xE7), u8 modifiers (1 ctrl, 2 shift, 4 alt, 8 meta)|
+|29|TOUCH_STREAM|C>T|u8 phase (1 down, 2 move, 3 up, 4 cancel), f32 x, f32 y; the target lifts after 10 s without an update|
 |32|AUX_HELLO|C>T|u8 channel (1 video, 2 file), 16B sessionId (first frame on aux connection; same client certificate required)|
 |40|VIDEO_CONFIG|T>C|u16 width, u16 height, u32 csdLength (<=4096), csd (H.264 Annex-B SPS+PPS)|
 |41|VIDEO_FRAME|T>C|u8 flags (1 keyframe), u64 ptsUs, rest = Annex-B access unit|
+|42|VIDEO_ACK|C>T (control)|u64 ptsUs of a received frame; the target holds at most 4 unacknowledged frames (2 s expiry)|
 |48|FILE_OFFER|both|u32 id, u64 size, 32B sha256, str name (<=255 B, no path separators)|
 |49|FILE_ACCEPT|both|u32 id, u64 offset (resume point)|
 |50|FILE_REJECT|both|u32 id|
@@ -45,9 +48,10 @@ All integers big-endian. `str` = u16 byte length + UTF-8. `f32` coordinates are 
 |53|FILE_COMPLETE|both|u32 id, u8 ok (receiver's final SHA-256 verdict)|
 |54|FILE_CANCEL|both|u32 id|
 
-Capability bits: 1 touch (accessibility), 2 text (Veltrix IME active), 4 screen capture available, 8 file, 16 clipboard enabled, 32 media, 64 pointer (accessibility running).
+Capability bits: 1 touch (accessibility), 2 text (Veltrix IME active), 4 screen capture available, 8 file, 16 clipboard enabled, 32 media, 64 pointer (accessibility running), 128 KEY_EVENT, 256 full keyboard (Veltrix IME active), 512 TOUCH_STREAM, 1024 VIDEO_ACK.
+A peer closes the link on an unknown message type, so 28, 29 and 42 are sent only when the matching bit is announced.
 
-ERROR codes sent by the target: 1 accessibility off, 2 accessibility not running, 3 gesture rejected, 4 gesture cancelled, 5 screen off.
+ERROR codes sent by the target: 1 accessibility off, 2 accessibility not running, 3 gesture rejected, 4 gesture cancelled, 5 screen off, 6 key needs the Veltrix keyboard.
 
 ## Pairing
 1. Controller sends HELLO with commit; target answers HELLO_ACK with serverNonce; controller sends PAIR_REVEAL; target verifies the commit.

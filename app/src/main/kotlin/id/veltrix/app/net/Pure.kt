@@ -81,3 +81,40 @@ class Bitrate(private val target: Int, private val floor: Int = 300_000) {
         return next
     }
 }
+
+/**
+ * Bounds how many video frames are on the way to the controller. Socket buffers can hold seconds of
+ * video on a weak link; with acknowledgements the sender drops frames instead. Peers that never
+ * acknowledge are not limited.
+ */
+class FrameWindow(private val limit: Int = 4, private val timeoutMs: Long = 2000) {
+    private val pending = ArrayDeque<Pair<Long, Long>>()
+    private var acking = false
+    var lastRoundTripMs = 0L
+        private set
+
+    @Synchronized
+    fun canSend(now: Long): Boolean {
+        // A lost or never-decoded frame must not stall the stream.
+        while (pending.isNotEmpty() && now - pending.first().second > timeoutMs) pending.removeFirst()
+        return !acking || pending.size < limit
+    }
+
+    @Synchronized
+    fun sent(pts: Long, now: Long) {
+        if (pending.size >= 64) pending.removeFirst()
+        pending.addLast(pts to now)
+    }
+
+    @Synchronized
+    fun acked(pts: Long, now: Long) {
+        acking = true
+        while (pending.isNotEmpty() && pending.first().first <= pts) lastRoundTripMs = now - pending.removeFirst().second
+    }
+
+    @Synchronized
+    fun reset() {
+        pending.clear()
+        acking = false
+    }
+}

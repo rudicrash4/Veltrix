@@ -2,13 +2,14 @@
 
 **Local Device Control for Android**
 
-Veltrix is an Android application for controlling one Android device from another over Bluetooth HID or a local Wi-Fi network. It is designed around explicit consent on the target device, low memory use, and no root requirement.
+Veltrix is an Android application for controlling one Android device from another over Bluetooth HID, a USB cable or a local Wi-Fi network. It is designed around explicit consent on the target device, low memory use, and no root requirement.
 
-> **Project status: 0.2.0. Changes since 0.1.0 pass unit and emulator tests (Android 15/16) but have not been tested on physical devices.** See the [changelog](CHANGELOG.md) and [implementation status](docs/STATUS.md) before relying on any feature.
+> **Project status: 0.3.0. Changes since 0.2.0 pass unit and emulator tests (Android 15/16) but have not been tested on physical devices.** See the [changelog](CHANGELOG.md) and [implementation status](docs/STATUS.md) before relying on any feature.
 
 ## Connection modes
 
 - **Bluetooth HID:** the controller phone acts as a standard Bluetooth keyboard/mouse. The target does not need Veltrix, but both devices must support the required Bluetooth HID roles.
+- **USB cable (USB-C to USB-C):** mouse and keyboard only. The controller phone is the USB host; the other phone needs no app. See the limits below.
 - **Wi-Fi Hotspot:** both phones run Veltrix and connect through a user-enabled hotspot.
 - **Wi-Fi Router:** both phones run Veltrix and connect to the same local network.
 
@@ -47,6 +48,8 @@ Android does not grant ordinary applications unrestricted global input injection
 Bluetooth HID uses Android's public `BluetoothHidDevice` API where the controller device and its system Bluetooth stack expose that profile. Availability must be checked at runtime; it cannot be assumed for every phone.
 
 Screen sharing uses Android MediaProjection and requires explicit user approval. Secure windows and protected content may be unavailable.
+
+USB mode uses Android Open Accessory 2.0 HID. It needs a controller phone with USB host support, a data cable, the controller in the host role, and a target whose system accepts accessory HID. It has not been verified on physical devices. An app cannot turn a phone into a USB HID *device* without root.
 
 ## License
 

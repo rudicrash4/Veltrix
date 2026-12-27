@@ -126,6 +126,15 @@ fn check(kind: u8, r: &mut R) -> Option<bool> {
             }
             ok = std::str::from_utf8(r.take(n)?).is_ok();
         }
+        28 => {
+            let usage = r.u16()?;
+            let modifiers = r.u8()?;
+            ok = (1..=0xE7).contains(&usage) && modifiers <= 15;
+        }
+        29 => {
+            ok = r.in_range(1, 4)?;
+            ok &= r.f32_in(0.0, 1.0)? & r.f32_in(0.0, 1.0)?;
+        }
         32 => {
             ok = r.in_range(1, 2)?;
             r.take(16)?;
@@ -143,6 +152,9 @@ fn check(kind: u8, r: &mut R) -> Option<bool> {
             r.take(8)?;
             ok &= !r.0.is_empty();
             r.0 = &[];
+        }
+        42 => {
+            r.take(8)?;
         }
         48 => {
             r.u32()?;
@@ -279,5 +291,20 @@ mod tests {
         assert!(validate(17, &s));
         s.pop();
         assert!(!validate(17, &s));
+    }
+
+    #[test]
+    fn key_touch_and_ack() {
+        assert!(validate(28, &[0, 0x3A, 5]));
+        assert!(!validate(28, &[0, 0, 0]));
+        assert!(!validate(28, &[0, 4, 16]));
+        let mut touch = vec![1u8];
+        touch.extend_from_slice(&0.5f32.to_be_bytes());
+        touch.extend_from_slice(&1.0f32.to_be_bytes());
+        assert!(validate(29, &touch));
+        touch[0] = 5;
+        assert!(!validate(29, &touch));
+        assert!(validate(42, &[0; 8]));
+        assert!(!validate(42, &[0; 7]));
     }
 }

@@ -38,4 +38,6 @@ if grep -q "FATAL EXCEPTION" release-logcat.log || ! grep -q "accessibility conn
   echo "::error title=release smoke::$(tail -20 release-logcat.log | head -c 3000 | tr '\n' ' ')"
   exit 1
 fi
+echo "--- memory (release, main screen)"
+adb shell dumpsys meminfo id.veltrix.app | grep -E "TOTAL PSS|TOTAL:|Java Heap|Native Heap|Code:|Graphics" | head -12
 echo "release smoke OK"

@@ -57,6 +57,12 @@ Video transport must also be encrypted and authenticated; final implementation d
 
 Consider malicious devices on the same Wi-Fi, replayed messages, pairing brute force, oversized payloads, malformed frames, stale sessions, local network spoofing, and compromised target permissions. Validate every message and impose strict resource limits.
 
-## 7. Platform limits
+## 7. Bluetooth scan and USB (0.3.0)
+
+- `BLUETOOTH_SCAN` is declared `neverForLocation`; location permission is requested only up to Android 11, where scanning requires it.
+- Pairing is always confirmed by the Android system dialog.
+- USB access to the other phone is granted by the Android USB dialog. The app only registers a HID keyboard/mouse; it reads nothing from the phone.
+
+## 8. Platform limits
 
 Veltrix cannot bypass Android secure-window flags, DRM/protected content, lock-screen protections, permission dialogs, or OS restrictions. Accessibility is powerful and must remain opt-in, visible, and revocable.

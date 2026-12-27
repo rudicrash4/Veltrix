@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothHidDevice
+import android.bluetooth.BluetoothHidDeviceAppQosSettings
 import android.bluetooth.BluetoothHidDeviceAppSdpSettings
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
@@ -13,19 +14,19 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import id.veltrix.app.input.HidLink
+import id.veltrix.app.net.ControllerService
 import id.veltrix.app.core.AppLog
 import id.veltrix.app.core.NativeCore
-import java.util.concurrent.Executors
 
 enum class HidState { UNSUPPORTED, PERMISSION, BT_OFF, IDLE, STARTING, READY, CONNECTING, CONNECTED }
 
 private const val KEYBOARD = 1
 private const val MOUSE = 2
-private const val CONSUMER = 3
 
 /** BluetoothHidDevice adapter. Public methods are called on the main thread. */
 @SuppressLint("MissingPermission") // every entry point is guarded by hasPermission()
-object Hid {
+object Hid : HidLink("veltrix-hid") {
     var state = HidState.IDLE
         private set
     var hostName = ""
@@ -33,11 +34,10 @@ object Hid {
     var onChange: (() -> Unit)? = null
 
     private val main = Handler(Looper.getMainLooper())
-    private val sender = Executors.newSingleThreadExecutor()
-    private var proxy: BluetoothHidDevice? = null
+    @Volatile private var proxy: BluetoothHidDevice? = null
     @Volatile private var host: BluetoothDevice? = null
-    @Volatile private var buttons = 0
     private var registered = false
+    private var app: Context? = null
 
     fun permissions(): Array<String> = if (Build.VERSION.SDK_INT >= 31) {
         arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_ADVERTISE)
@@ -49,6 +49,7 @@ object Hid {
 
     fun start(context: Context) {
         val c = context.applicationContext
+        app = c
         val a = adapter(c)
         when {
             a == null -> return set(HidState.UNSUPPORTED)
@@ -78,7 +79,11 @@ object Hid {
             "Veltrix", "Veltrix keyboard and mouse", "Veltrix",
             BluetoothHidDevice.SUBCLASS1_COMBO, NativeCore.hidDescriptor(),
         )
-        if (!p.registerApp(sdp, null, null, { main.post(it) }, callback)) set(HidState.UNSUPPORTED)
+        // Ask for a short polling latency; some stacks refuse QoS, then register without it.
+        val qos = BluetoothHidDeviceAppQosSettings(BluetoothHidDeviceAppQosSettings.SERVICE_BEST_EFFORT,
+            800, 9, 0, 11250, BluetoothHidDeviceAppQosSettings.MAX)
+        val executor = java.util.concurrent.Executor { main.post(it) }
+        if (!p.registerApp(sdp, null, qos, executor, callback) && !p.registerApp(sdp, null, null, executor, callback)) set(HidState.UNSUPPORTED)
         else if (!registered) set(HidState.STARTING)
     }
 
@@ -93,11 +98,18 @@ object Hid {
         override fun onConnectionStateChanged(device: BluetoothDevice, newState: Int) {
             AppLog.add("HID host state=$newState")
             when (newState) {
-                BluetoothProfile.STATE_CONNECTED -> { host = device; hostName = device.name ?: "?"; set(HidState.CONNECTED) }
+                BluetoothProfile.STATE_CONNECTED -> {
+                    host = device; hostName = device.name ?: "?"
+                    app?.let {
+                        it.getSharedPreferences("veltrix", Context.MODE_PRIVATE).edit().putString(LAST, device.address).apply()
+                        // Android unregisters the HID app of a background process.
+                        ControllerService.start(it, "bt")
+                    }
+                    set(HidState.CONNECTED)
+                }
                 BluetoothProfile.STATE_CONNECTING -> set(HidState.CONNECTING)
                 BluetoothProfile.STATE_DISCONNECTED -> {
-                    if (host == device) host = null
-                    buttons = 0
+                    if (host == device) { host = null; app?.let { ControllerService.stop(it, "bt") } }
                     set(if (registered) HidState.READY else HidState.IDLE)
                 }
             }
@@ -116,94 +128,28 @@ object Hid {
     fun bonded(c: Context): List<BluetoothDevice> =
         if (hasPermission(c)) adapter(c)?.bondedDevices?.toList().orEmpty() else emptyList()
 
+    /** Address of the host that was connected last. */
+    fun lastAddress(c: Context): String? = c.getSharedPreferences("veltrix", Context.MODE_PRIVATE).getString(LAST, null)
+
     fun connect(device: BluetoothDevice) {
-        if (registered && proxy?.connect(device) == true) set(HidState.CONNECTING)
+        if (registered && proxy?.connect(device) == true) { hostName = device.name ?: device.address; set(HidState.CONNECTING) }
+        else AppLog.add("HID connect refused")
     }
 
     fun disconnect() {
         releaseAll()
-        sender.execute { host?.let { proxy?.disconnect(it) } }
+        // Give the release reports a moment to leave before the link goes.
+        main.postDelayed({ host?.let { proxy?.disconnect(it) } }, 60)
     }
 
-    fun releaseAll() {
-        buttons = 0
-        synchronized(motion) { motion.fill(0) }
-        send(KEYBOARD) { NativeCore.keyboardReport(0, intArrayOf()) }
-        send(MOUSE) { NativeCore.mouseReport(0, 0, 0, 0) }
-        send(CONSUMER) { NativeCore.consumerReport(0) }
+    override val linked get() = state == HidState.CONNECTED
+
+    override fun deliver(id: Int, body: ByteArray): Boolean {
+        val h = host ?: return false
+        return proxy?.sendReport(h, id, body) == true
     }
 
-    /** Unsent motion: x, y, wheel. Merged so a slow link never builds a backlog of stale moves. */
-    private val motion = IntArray(3)
-    private var flushQueued = false
-
-    fun move(dx: Int, dy: Int, wheel: Int = 0) {
-        synchronized(motion) {
-            motion[0] += dx; motion[1] += dy; motion[2] += wheel
-            if (flushQueued) return
-            flushQueued = true
-        }
-        sender.execute(::flushMotion)
-    }
-
-    private fun flushMotion() {
-        while (true) {
-            var x = 0
-            var y = 0
-            var w = 0
-            synchronized(motion) {
-                x = motion[0].coerceIn(-127, 127); y = motion[1].coerceIn(-127, 127); w = motion[2].coerceIn(-127, 127)
-                motion[0] -= x; motion[1] -= y; motion[2] -= w
-                if (x == 0 && y == 0 && w == 0) flushQueued = false
-            }
-            if (x == 0 && y == 0 && w == 0) return
-            val h = host
-            if (h == null || proxy?.sendReport(h, MOUSE, NativeCore.mouseReport(buttons, x, y, w)) == false) {
-                synchronized(motion) { motion.fill(0); flushQueued = false }
-                return
-            }
-        }
-    }
-
-    fun button(mask: Int, down: Boolean) {
-        buttons = if (down) buttons or mask else buttons and mask.inv()
-        val state = buttons
-        // Button edges are queued in order behind pending motion.
-        send(MOUSE) { NativeCore.mouseReport(state, 0, 0, 0) }
-    }
-
-    /** Full keyboard state: held modifiers and up to six pressed usages. */
-    fun keys(modifiers: Int, usages: IntArray) = send(KEYBOARD) { NativeCore.keyboardReport(modifiers, usages) }
-
-    fun click(mask: Int) { button(mask, true); button(mask, false) }
-
-    fun key(modifiers: Int, usage: Int) {
-        send(KEYBOARD) { NativeCore.keyboardReport(modifiers, if (usage == 0) intArrayOf() else intArrayOf(usage)) }
-        send(KEYBOARD) { NativeCore.keyboardReport(0, intArrayOf()) }
-    }
-
-    /** Returns the number of characters that have no US-layout key. */
-    fun type(text: String): Int {
-        var skipped = 0
-        for (code in NativeCore.textToHid(text)) {
-            if (code < 0) skipped++ else key(code shr 8, code and 0xFF)
-        }
-        return skipped
-    }
-
-    fun consumer(usage: Int) {
-        send(CONSUMER) { NativeCore.consumerReport(usage) }
-        send(CONSUMER) { NativeCore.consumerReport(0) }
-    }
-
-    private fun send(id: Int, report: () -> ByteArray) {
-        val body = report()
-        sender.execute {
-            val h = host ?: return@execute
-            if (proxy?.sendReport(h, id, body) == false) AppLog.add("HID sendReport failed id=$id")
-            if (id != MOUSE) Thread.sleep(6) // hosts drop key edges sent back to back
-        }
-    }
+    private const val LAST = "bt_last"
 
     private fun set(s: HidState) {
         state = s

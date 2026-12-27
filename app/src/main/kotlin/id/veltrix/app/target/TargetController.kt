@@ -80,6 +80,7 @@ class TargetController private constructor(private val context: Context) : Targe
     private var server: SSLServerSocket? = null
     private var session: Session? = null
     private var capture: ScreenCapture? = null
+    internal fun videoRoundTripForTest() = capture?.window?.lastRoundTripMs ?: 0L
     private var consentPending = false
     private var resumable: Resumable? = null
     private val dropGrace = Runnable { endGrace() }
@@ -301,13 +302,14 @@ class TargetController private constructor(private val context: Context) : Targe
             return
         }
         val access = VeltrixAccessibilityService.instance
-        if (type in Msg.POINTER_GESTURE..Msg.NAV_ACTION || type == Msg.POINTER) {
+        if (type == Msg.VIDEO_ACK) { capture?.window?.acked(data.long, SystemClock.elapsedRealtime()); return }
+        if (type in Msg.POINTER_GESTURE..Msg.NAV_ACTION || type == Msg.POINTER || type == Msg.TOUCH_STREAM) {
             when {
                 access == null -> return remoteError(if (accessibilityEnabled()) 2 else 1)
                 !context.getSystemService(PowerManager::class.java).isInteractive -> return remoteError(5)
             }
         }
-        if ((type == Msg.TEXT_COMMIT || type == Msg.KEY_ACTION) && access == null && VeltrixImeService.instance == null) {
+        if ((type == Msg.TEXT_COMMIT || type == Msg.KEY_ACTION || type == Msg.KEY_EVENT) && access == null && VeltrixImeService.instance == null) {
             return remoteError(if (accessibilityEnabled()) 2 else 1)
         }
         when (type) {
@@ -329,6 +331,14 @@ class TargetController private constructor(private val context: Context) : Targe
                 val text = data.str()
                 if (VeltrixImeService.instance?.type(text) != true) access?.type(text)
             }
+            Msg.KEY_EVENT -> {
+                val usage = data.short.toInt()
+                val modifiers = data.get().toInt()
+                if (VeltrixImeService.instance?.keyEvent(usage, modifiers) != true && access?.keyEvent(usage, modifiers) != true) {
+                    remoteError(6)
+                }
+            }
+            Msg.TOUCH_STREAM -> access?.touch(data.get().toInt(), data.float, data.float)
             Msg.MEDIA_ACTION -> media(data.get().toInt())
             Msg.STREAM_CONFIG -> {
                 val start = data.get().toInt() == 1
@@ -404,9 +414,10 @@ class TargetController private constructor(private val context: Context) : Targe
     }
 
     private fun capabilities(): Int {
-        var c = Capability.SCREEN or Capability.FILE or Capability.MEDIA
-        if (accessibilityRunning()) c = c or Capability.TOUCH or Capability.TEXT or Capability.POINTER
-        if (VeltrixImeService.instance != null) c = c or Capability.TEXT
+        var c = Capability.SCREEN or Capability.FILE or Capability.MEDIA or Capability.VIDEO_ACK
+        if (accessibilityRunning()) c = c or Capability.TOUCH or Capability.TEXT or Capability.POINTER or
+            Capability.TOUCH_STREAM or Capability.KEY_EVENTS
+        if (VeltrixImeService.instance != null) c = c or Capability.TEXT or Capability.KEY_EVENTS or Capability.FULL_KEYS
         if (clipboardSync) c = c or Capability.CLIPBOARD
         return c
     }

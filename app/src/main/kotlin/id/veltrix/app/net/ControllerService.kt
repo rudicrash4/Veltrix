@@ -13,7 +13,7 @@ import android.os.Build
 import android.os.IBinder
 import id.veltrix.app.R
 import id.veltrix.app.core.AppLog
-import id.veltrix.app.ui.DevicesActivity
+import id.veltrix.app.ui.MainActivity
 
 /**
  * Keeps the controller process from being frozen while a session exists and asks Wi-Fi not to
@@ -28,7 +28,7 @@ class ControllerService : Service() {
         super.onCreate()
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel("controller", getString(R.string.channel_controller), NotificationManager.IMPORTANCE_LOW))
-        val open = PendingIntent.getActivity(this, 2, Intent(this, DevicesActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val open = PendingIntent.getActivity(this, 2, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val stop = PendingIntent.getService(this, 3, Intent(this, ControllerService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
         val notification = Notification.Builder(this, "controller")
             .setSmallIcon(R.drawable.ic_status)
@@ -50,7 +50,11 @@ class ControllerService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == STOP) ControllerClient.get(this).disconnect()
+        if (intent?.action == STOP) {
+            ControllerClient.get(this).disconnect()
+            if ("bt" in users) id.veltrix.app.bt.Hid.disconnect()
+            if ("usb" in users) id.veltrix.app.usb.UsbHid.disconnect(this)
+        }
         return START_NOT_STICKY
     }
 
@@ -63,16 +67,20 @@ class ControllerService : Service() {
     companion object {
         private const val STOP = "stop"
         private var running = false
+        /** Which transports currently have a session: "wifi", "bt", "usb". */
+        private val users = HashSet<String>()
 
-        fun start(c: Context) {
+        fun start(c: Context, user: String) {
+            users.add(user)
             if (running) return
             // Refused if the app is already in the background; the session then simply has no extra protection.
             running = runCatching { c.startForegroundService(Intent(c, ControllerService::class.java)) }
                 .onFailure { AppLog.add("cannot start controller service") }.isSuccess
         }
 
-        fun stop(c: Context) {
-            if (!running) return
+        fun stop(c: Context, user: String) {
+            users.remove(user)
+            if (users.isNotEmpty() || !running) return
             running = false
             c.stopService(Intent(c, ControllerService::class.java))
         }

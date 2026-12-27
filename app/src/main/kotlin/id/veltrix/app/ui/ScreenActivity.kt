@@ -14,11 +14,12 @@ import android.view.TextureView
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
-import android.widget.Button
+import android.widget.ImageButton
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import id.veltrix.app.R
+import id.veltrix.app.api.Capability
 import id.veltrix.app.api.Controller
 import id.veltrix.app.api.ControllerListener
 import id.veltrix.app.api.LinkState
@@ -60,25 +61,30 @@ class ScreenActivity : BaseActivity(), ControllerListener, TextureView.SurfaceTe
         }
         (status.parent as? LinearLayout)?.removeView(status)
         val root = column()
-        val bar = LinearLayout(this)
-        fun add(res: Int, action: (Button) -> Unit) = Button(this).also {
-            it.setText(res); it.isAllCaps = false; it.textSize = 12f; it.minHeight = dp(48)
-            it.setOnClickListener { _ -> action(it) }
-            bar.addView(it, LinearLayout.LayoutParams(0, WRAP, 1f))
+        val bar = LinearLayout(this).apply { setPadding(dp(5), dp(4), dp(5), 0) }
+        fun add(icon: Int, label: Int, action: (ImageButton) -> Unit) {
+            lateinit var button: ImageButton
+            button = iconButton(icon, getString(label)) { action(button) }
+            bar.addView(button, LinearLayout.LayoutParams(0, dp(44), 1f).apply { setMargins(dp(2), 0, dp(2), 0) })
         }
-        add(if (overlay.mouse) R.string.mode_mouse else R.string.mode_direct) {
+        fun modeIcon() = if (overlay.mouse) R.drawable.ic_mouse else R.drawable.ic_touch
+        add(modeIcon(), if (overlay.mouse) R.string.mode_mouse else R.string.mode_direct) {
             overlay.mouse = !overlay.mouse
-            it.setText(if (overlay.mouse) R.string.mode_mouse else R.string.mode_direct)
+            it.setImageDrawable(icon(modeIcon()))
+            it.contentDescription = getString(if (overlay.mouse) R.string.mode_mouse else R.string.mode_direct)
+            status.setText(if (overlay.mouse) R.string.mode_mouse else R.string.mode_direct)
         }
-        add(R.string.nav_back) { client.nav(1) }
-        add(R.string.nav_home) { client.nav(2) }
-        add(R.string.recents) { client.nav(3) }
-        add(R.string.quality) {
+        add(R.drawable.ic_back, R.string.nav_back) { client.nav(1) }
+        add(R.drawable.ic_home, R.string.nav_home) { client.nav(2) }
+        add(R.drawable.ic_recents, R.string.recents) { client.nav(3) }
+        add(R.drawable.ic_quality, R.string.quality) {
             val p = Prefs.of(this)
             p.edit().putInt("quality", if (p.getInt("quality", 480) == 480) 720 else 480).apply()
             restart()
         }
-        add(R.string.disconnect) { client.disconnect() }
+        add(R.drawable.ic_keyboard, R.string.keyboard) { startActivity(ControlActivity.intent(this, "wifi", "keyboard")); finish() }
+        add(R.drawable.ic_mouse, R.string.mouse) { startActivity(ControlActivity.intent(this, "wifi", "mouse")); finish() }
+        add(R.drawable.ic_power, R.string.disconnect) { client.disconnect() }
         root.addView(bar, MATCH, WRAP)
         root.addView(status, MATCH, WRAP)
         root.addView(stage, LinearLayout.LayoutParams(MATCH, 0, 1f))
@@ -178,6 +184,75 @@ internal class TouchOverlay(context: Context, private val client: Controller) : 
     private var moved = false
     private var twoFingers = false
     private var dragging = false
+    /** True while the target holds a finger that follows ours. */
+    private var live = false
+    private var lastSent = 0L
+    private var lastX01 = 0f
+    private var lastY01 = 0f
+    private val press = Runnable { beginLive() }
+
+    private val streaming get() = !mouse &&
+        ((client.state as? LinkState.Connected)?.capabilities ?: 0) and Capability.TOUCH_STREAM != 0
+
+    private fun beginLive() {
+        if (live) return
+        val at = map(downX, downY) ?: return
+        live = true
+        lastX01 = at[0]; lastY01 = at[1]
+        client.touch(1, at[0], at[1])
+    }
+
+    private fun endLive(phase: Int, x: Float, y: Float) {
+        val at = map(x, y) ?: floatArrayOf(lastX01, lastY01)
+        live = false
+        client.touch(phase, at[0], at[1])
+    }
+
+    /** Sends touches as they happen, so the target reacts before the finger lifts. */
+    private fun stream(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                parent?.requestDisallowInterceptTouchEvent(true)
+                downX = e.x; downY = e.y; downTime = e.eventTime
+                moved = false; twoFingers = false
+                // A quick tap stays one reliable message; holding presses the finger down.
+                postDelayed(press, 180)
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                removeCallbacks(press)
+                if (live) endLive(4, e.getX(0), e.getY(0))
+                return false
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (twoFingers) return false
+                if (!moved && abs(e.x - downX) <= slop && abs(e.y - downY) <= slop) return true
+                moved = true
+                removeCallbacks(press)
+                beginLive()
+                if (live && e.eventTime - lastSent >= 16) {
+                    lastSent = e.eventTime
+                    map(e.x, e.y)?.let { lastX01 = it[0]; lastY01 = it[1]; client.touch(2, it[0], it[1]) }
+                }
+            }
+            MotionEvent.ACTION_UP -> {
+                removeCallbacks(press)
+                if (twoFingers) return false
+                if (live) endLive(3, e.x, e.y) else map(downX, downY)?.let { client.tap(it[0], it[1]) }
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                removeCallbacks(press)
+                if (live) endLive(4, e.x, e.y)
+            }
+            else -> return false
+        }
+        return true
+    }
+
+    override fun onDetachedFromWindow() {
+        removeCallbacks(press)
+        if (live) endLive(4, downX, downY)
+        super.onDetachedFromWindow()
+    }
 
     init { contentDescription = context.getString(R.string.screen_control) }
 
@@ -197,6 +272,8 @@ internal class TouchOverlay(context: Context, private val client: Controller) : 
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        // Two-finger gestures fall through to the handling below.
+        if (streaming && (e.actionMasked == MotionEvent.ACTION_DOWN || !twoFingers) && stream(e)) return true
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downX = e.x; downY = e.y; lastX = e.x; lastY = e.y; downTime = e.eventTime

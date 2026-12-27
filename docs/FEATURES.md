@@ -31,3 +31,11 @@ Before a feature is enabled, show:
 - Supported / unsupported / permission required / temporarily unavailable.
 - Which Android permission or system setting is needed.
 - A safe fallback (for example, Wi-Fi when Bluetooth HID is unavailable).
+
+## 0.3.0 boundaries
+| Mode | Mouse | Keyboard | Screen | Files |
+|---|---|---|---|---|
+| Bluetooth HID | yes | full PC layout | no | no |
+| USB cable | yes | full PC layout | no | no |
+| Wi-Fi, Accessibility only | pointer overlay | text, basic editing, Ctrl+A/C/X/V, Esc, Alt/Meta+Tab | yes | yes |
+| Wi-Fi with Veltrix keyboard | pointer overlay | key events to the focused field (apps decide what they honor) | yes | yes |

@@ -12,6 +12,7 @@ object Msg {
     const val NAV_ACTION = 19; const val KEY_ACTION = 20; const val TEXT_COMMIT = 21; const val MEDIA_ACTION = 22
     const val POINTER = 23
     const val DISPLAY_INFO = 24; const val STREAM_CONFIG = 25; const val STREAM_STATUS = 26; const val CLIPBOARD = 27
+    const val KEY_EVENT = 28; const val TOUCH_STREAM = 29; const val VIDEO_ACK = 42
     const val AUX_HELLO = 32; const val VIDEO_CONFIG = 40; const val VIDEO_FRAME = 41
     const val FILE_OFFER = 48; const val FILE_ACCEPT = 49; const val FILE_REJECT = 50; const val FILE_CHUNK = 51
     const val FILE_ACK = 52; const val FILE_COMPLETE = 53; const val FILE_CANCEL = 54
@@ -21,7 +22,7 @@ object Msg {
 
     fun priority(type: Int) = when (type) {
         SESSION_STOP -> 0
-        in 16..23 -> 1
+        in 16..23, KEY_EVENT, TOUCH_STREAM, VIDEO_ACK -> 1
         VIDEO_CONFIG, VIDEO_FRAME -> 3
         FILE_CHUNK -> 4
         else -> 2

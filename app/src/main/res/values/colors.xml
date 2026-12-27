@@ -1,6 +1,14 @@
 <resources>
+    <!-- Three roles: backdrop, glass, accent. Text colours derive from the backdrop. -->
+    <color name="backdrop_top">#E9EEF8</color>
+    <color name="backdrop_bottom">#F6F7FB</color>
+    <color name="glow">#333D7EF0</color>
     <color name="surface">#F2F4F8</color>
+    <color name="glass">#B3FFFFFF</color>
+    <color name="glass_edge">#1F1B2A4A</color>
     <color name="text">#151922</color>
-    <color name="accent">#3987F6</color>
+    <color name="text_dim">#56607A</color>
+    <color name="accent">#2F6FE4</color>
+    <color name="accent_soft">#262F6FE4</color>
     <bool name="light_bars">true</bool>
 </resources>

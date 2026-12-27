@@ -10,7 +10,11 @@ import android.view.Surface
  * All listener callbacks are delivered on the main thread. All methods are safe to call on the main thread.
  */
 
-object Capability { const val TOUCH = 1; const val TEXT = 2; const val SCREEN = 4; const val FILE = 8; const val CLIPBOARD = 16; const val MEDIA = 32; const val POINTER = 64 }
+object Capability { const val TOUCH = 1; const val TEXT = 2; const val SCREEN = 4; const val FILE = 8; const val CLIPBOARD = 16; const val MEDIA = 32; const val POINTER = 64
+    /** The target accepts KEY_EVENT; FULL_KEYS means its Veltrix keyboard is active. */
+    const val KEY_EVENTS = 128; const val FULL_KEYS = 256
+    /** Live touch streaming (TOUCH_STREAM) and video acknowledgements (VIDEO_ACK). */
+    const val TOUCH_STREAM = 512; const val VIDEO_ACK = 1024 }
 
 /** id = stable NSD name or cert fingerprint. fingerprint is hex and non-null when pinned (QR or saved). */
 data class Peer(val id: String, val name: String, val host: String, val port: Int, val fingerprint: String? = null, val qrToken: String? = null)
@@ -94,6 +98,11 @@ interface Controller {
     fun pointerLongPress()
     fun pointerScroll(steps: Int)
     fun pointerHide()
+
+    /** A HID usage with its modifiers, for targets with [Capability.KEY_EVENTS]. */
+    fun keyEvent(usage: Int, modifiers: Int)
+    /** A finger on the target: 1 down, 2 move, 3 up, 4 cancel. Needs [Capability.TOUCH_STREAM]. */
+    fun touch(phase: Int, x: Float, y: Float)
 
     /** Decoder renders here; null detaches (stops the stream). */
     fun startStream(surface: Surface, maxShortSide: Int, fps: Int, bitrateKbps: Int)

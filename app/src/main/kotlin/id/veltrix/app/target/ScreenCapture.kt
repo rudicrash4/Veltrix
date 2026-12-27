@@ -16,6 +16,7 @@ import android.view.Display
 import android.view.Surface
 import id.veltrix.app.core.AppLog
 import id.veltrix.app.net.Bitrate
+import id.veltrix.app.net.FrameWindow
 import id.veltrix.app.net.Link
 import id.veltrix.app.net.Msg
 import id.veltrix.app.net.payload
@@ -63,6 +64,7 @@ class ScreenCapture(
     private fun realSize() = Point().also { displays.getDisplay(Display.DEFAULT_DISPLAY).getRealSize(it) }
 
     fun start(link: Link, config: StreamConfig): Boolean {
+        window.reset()
         this.link = link
         this.config = config
         restarts = 0
@@ -112,6 +114,10 @@ class ScreenCapture(
     }
 
     private var restarts = 0
+    /** Frames sent but not yet acknowledged by the controller. */
+    val window = FrameWindow()
+    private var dropped = 0
+    private var reported = 0L
 
     private inner class Output(private val link: Link, private val width: Int, private val height: Int, bitrate: Int) : MediaCodec.Callback() {
         private var waitKey = false
@@ -137,12 +143,19 @@ class ScreenCapture(
                 }
                 val key = info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0
                 if (data.isEmpty() || (waitKey && !key)) return
-                val sent = data.size < Msg.MAX_VIDEO - 64 &&
+                val now = SystemClock.elapsedRealtime()
+                val sent = data.size < Msg.MAX_VIDEO - 64 && window.canSend(now) &&
                     link.send(Msg.VIDEO_FRAME, payload { writeByte(if (key) 1 else 0); writeLong(info.presentationTimeUs); write(data) })
+                if (sent) window.sent(info.presentationTimeUs, now) else dropped++
+                if (now - reported >= 10_000) {
+                    AppLog.add("video round trip ${window.lastRoundTripMs} ms, dropped $dropped")
+                    reported = now
+                    dropped = 0
+                }
                 // A full queue means the network is behind: skip to a fresh keyframe instead of building lag.
                 if (!sent && !waitKey) c.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0) })
                 waitKey = !sent
-                rate.onFrame(!sent, SystemClock.elapsedRealtime())?.let {
+                rate.onFrame(!sent, now)?.let {
                     c.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_VIDEO_BITRATE, it) })
                 }
             } catch (e: IllegalStateException) {

@@ -50,6 +50,19 @@ class VeltrixImeService : InputMethodService() {
         return true
     }
 
+    /** A hardware-style key press with modifiers, delivered to the focused field. */
+    fun keyEvent(usage: Int, modifiers: Int): Boolean {
+        val ic = currentInputConnection
+        if (ic == null || !currentInputStarted) return false
+        val code = HidKeycodes.keycode(usage) ?: return false
+        if (code == KeyEvent.KEYCODE_ENTER && modifiers == 0) return key(1)
+        val meta = HidKeycodes.metaState(modifiers)
+        val now = android.os.SystemClock.uptimeMillis()
+        fun event(action: Int) = KeyEvent(now, android.os.SystemClock.uptimeMillis(), action, code, 0, meta,
+            android.view.KeyCharacterMap.VIRTUAL_KEYBOARD, 0, KeyEvent.FLAG_SOFT_KEYBOARD or KeyEvent.FLAG_KEEP_TOUCH_MODE)
+        return ic.sendKeyEvent(event(KeyEvent.ACTION_DOWN)) && ic.sendKeyEvent(event(KeyEvent.ACTION_UP))
+    }
+
     companion object {
         @SuppressLint("StaticFieldLeak") // cleared in onDestroy
         var instance: VeltrixImeService? = null

@@ -35,11 +35,11 @@ class DevicesActivity : BaseActivity(), ControllerListener {
         c.addView(remember)
         c.label(getString(R.string.nearby_devices), 18f)
         found = column().also { c.addView(it, MATCH, WRAP) }
-        c.button(R.string.scan_qr) { startActivityForResult(Intent(this, QrScanActivity::class.java), 1) }
+        c.button(R.string.scan_qr, R.drawable.ic_qr) { startActivityForResult(Intent(this, QrScanActivity::class.java), 1) }
         c.label(getString(R.string.manual_address), 18f)
         val host = EditText(this).apply { hint = "192.168.43.1:40000"; isSingleLine = true }
         c.addView(host, MATCH, WRAP)
-        c.button(R.string.connect) {
+        c.button(R.string.connect, R.drawable.ic_wifi) {
             val text = host.text.toString().trim()
             val port = text.substringAfter(':', "").toIntOrNull()
             val address = text.substringBefore(':')
@@ -86,7 +86,7 @@ class DevicesActivity : BaseActivity(), ControllerListener {
         peers.forEach { p ->
             // Reuse the pinned certificate when this address was remembered earlier.
             val pin = client.savedDevices().firstOrNull { it.host == p.host && it.port == p.port }?.fingerprint
-            found.button("${p.name}  ${p.host}") { client.connect(p.copy(fingerprint = pin), remember.isChecked) }
+            found.button("${p.name}\n${p.host}", R.drawable.ic_phone) { client.connect(p.copy(fingerprint = pin), remember.isChecked) }
         }
     }
 
@@ -95,7 +95,7 @@ class DevicesActivity : BaseActivity(), ControllerListener {
         val devices = client.savedDevices()
         if (devices.isNotEmpty()) saved.label(getString(R.string.saved_devices), 18f)
         devices.forEach { d ->
-            saved.button("${d.name}  ${d.host}") {
+            saved.button("${d.name}\n${d.host}", R.drawable.ic_phone) {
                 client.connect(Peer(d.fingerprint, d.name, d.host, d.port, d.fingerprint), true)
             }.setOnLongClickListener {
                 AlertDialog.Builder(this).setMessage(getString(R.string.forget_device, d.name))
@@ -128,16 +128,14 @@ class DevicesActivity : BaseActivity(), ControllerListener {
                 status.button(getString(android.R.string.cancel)) { client.disconnect() }
             }
             is LinkState.Connected -> {
-                status.label(getString(R.string.hid_connected, state.name), 18f)
-                if (state.capabilities and Capability.POINTER != 0) {
-                    status.button(R.string.mouse_only) {
-                        startActivity(Intent(this, TouchpadActivity::class.java).putExtra("wifi", true))
-                    }
-                } else status.label(getString(R.string.no_accessibility))
-                status.button(R.string.screen_control) { startActivity(Intent(this, ScreenActivity::class.java)) }
-                status.button(R.string.remote_keys) { startActivity(Intent(this, RemoteActivity::class.java)) }
-                status.button(R.string.files) { startActivity(Intent(this, FilesActivity::class.java)) }
-                status.button(R.string.disconnect) { client.disconnect() }
+                status.card().label(getString(R.string.hid_connected, state.name), 17f)
+                if (state.capabilities and Capability.POINTER == 0) status.label(getString(R.string.no_accessibility), 13f)
+                status.tile(R.drawable.ic_screen, R.string.screen_control, R.string.screen_sub) {
+                    startActivity(Intent(this, ScreenActivity::class.java))
+                }
+                status.controlTiles("wifi")
+                status.tile(R.drawable.ic_files, R.string.files, R.string.files_sub) { startActivity(Intent(this, FilesActivity::class.java)) }
+                status.button(R.string.disconnect, R.drawable.ic_power) { client.disconnect() }
                 renderSaved()
             }
             is LinkState.Failed -> status.label(getString(when (state.reason) {
