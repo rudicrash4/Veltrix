@@ -80,6 +80,7 @@ class TargetController private constructor(private val context: Context) : Targe
     private var server: SSLServerSocket? = null
     private var session: Session? = null
     private var capture: ScreenCapture? = null
+    internal fun videoRoundTripForTest() = capture?.window?.lastRoundTripMs ?: 0L
     private var consentPending = false
     private var resumable: Resumable? = null
     private val dropGrace = Runnable { endGrace() }
