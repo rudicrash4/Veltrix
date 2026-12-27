@@ -73,6 +73,10 @@ jobs:
             grep -E '^(e:|error(\[|:)|FAILURE|\* What went wrong|.*Error:|.*FAILED)' -A3 "$f" | head -c 3500 > summary.txt || true
             [ -s summary.txt ] && echo "::error title=$f::$(sed -e 's/%/%25/g' summary.txt | awk '{printf "%s%%0A",$0}')"
           done
+          if grep -q "Error:" app/build/reports/lint-results-debug.txt 2>/dev/null; then
+            grep -A3 "Error:" app/build/reports/lint-results-debug.txt | head -c 3500 > summary.txt
+            echo "::error title=lint::$(sed -e 's/%/%25/g' summary.txt | awk '{printf "%s%%0A",$0}')"
+          fi
           true
       - uses: actions/upload-artifact@v4
         if: always()

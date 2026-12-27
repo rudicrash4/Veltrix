@@ -72,7 +72,7 @@ open class BaseActivity : Activity() {
     /** Scrollable column screen with a title; returns the column. */
     fun screen(titleRes: Int): LinearLayout {
         val column = column().apply { setPadding(dp(16), dp(12), dp(16), dp(24)) }
-        column.label(getString(titleRes), 28f).apply { typeface = android.graphics.Typeface.create("sans-serif-light", 0) }
+        column.label(getString(titleRes), 28f).apply { typeface = android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL) }
         setRoot(ScrollView(this).apply { addView(column, MATCH, WRAP) })
         return column
     }
