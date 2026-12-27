@@ -357,7 +357,11 @@ class EndToEndTest {
 
     /** The pad is 3:4 on every surface that has one, in both orientations. */
     @Test fun trackpadKeepsThreeByFour() {
-        for (transport in listOf("bt", "usb", "wifi")) for (tab in listOf("mouse", "combo")) {
+        // The Wi-Fi surface closes without a session; the session test checks it while connected.
+        for (transport in listOf("bt", "usb")) for (tab in listOf("mouse", "combo")) assertPadRatio(transport, tab)
+    }
+
+    private fun assertPadRatio(transport: String, tab: String) {
             val activity = control(transport, tab)
             val root = activity.findViewById<ViewGroup>(android.R.id.content)
             for ((orientation, landscape) in listOf(
