@@ -4,6 +4,8 @@ const val CTRL = 1
 const val SHIFT = 2
 const val ALT = 4
 const val META = 8
+/** Local layer key: never sent. */
+const val FN = 16
 
 /** HID keyboard usages by label (used by custom shortcuts). */
 val KEYS: List<Pair<String, Int>> = listOf(
@@ -55,6 +57,7 @@ object PcLayout {
     private val shift = mod("Shift", SHIFT, 2.25f)
     private val alt = mod("Alt", ALT)
     private val meta = mod("Meta", META)
+    private val fn = mod("Fn", FN)
 
     val landscape: List<List<Key>> = listOf(
         listOf(esc) + f(1..12) + listOf(print, ins, del),
@@ -62,7 +65,7 @@ object PcLayout {
         listOf(tab) + letters("QWERTYUIOP") + listOf(open, close, backslash.copy(weight = 1.5f), end),
         listOf(caps) + letters("ASDFGHJKL") + listOf(semicolon, quote, enter.copy(weight = 2.25f), pageUp),
         listOf(shift) + letters("ZXCVBNM") + listOf(comma, dot, slash, shift.copy(weight = 1.75f), up, pageDown),
-        listOf(ctrl, meta, alt, Key("Space", 0x2C, 0, 6f), alt, menu, ctrl, left, down, right),
+        listOf(ctrl, fn, meta, alt, Key("Space", 0x2C, 0, 5f), alt, menu, ctrl, left, down, right),
     )
 
     val portrait: List<List<Key>> = listOf(
@@ -73,41 +76,66 @@ object PcLayout {
         listOf(tab.copy(weight = 1.2f)) + letters("QWERTYUIOP"),
         listOf(caps.copy(weight = 1.2f)) + letters("ASDFGHJKL") + enter.copy(weight = 1.5f),
         listOf(shift.copy(weight = 1.5f)) + letters("ZXCVBNM") + listOf(comma, dot, slash),
-        listOf(ctrl, meta, alt, Key("Space", 0x2C, 0, 4f), menu),
+        listOf(ctrl, fn, meta, alt, Key("Space", 0x2C, 0, 3f), menu),
         listOf(ins, home, pageUp, print, up),
         listOf(end, pageDown, left, down, right),
     )
+}
+
+/** What a key does while Fn is active: another key, or a consumer (media) usage. */
+object FnLayer {
+    /** F1..F8: mute, volume down/up, previous, play/pause, next, home, back. */
+    private val MEDIA = intArrayOf(0xE2, 0xEA, 0xE9, 0xB6, 0xCD, 0xB5, 0x223, 0x224)
+    fun consumer(usage: Int): Int? = MEDIA.getOrNull(usage - 0x3A)
+    fun key(usage: Int): Int = when (usage) {
+        0x50 -> 0x4A // Left -> Home
+        0x4F -> 0x4D // Right -> End
+        0x52 -> 0x4B // Up -> PgUp
+        0x51 -> 0x4E // Down -> PgDn
+        0x2A -> 0x4C // Backspace -> Delete
+        else -> usage
+    }
 }
 
 /**
  * Keyboard state. A modifier tapped on its own is latched for the next key and is not sent alone,
  * so tapping Alt or Meta has no side effect; a modifier held while typing works like a real one.
  */
-class KeyState(private val send: (modifiers: Int, usages: IntArray) -> Unit) {
-    private val pressed = LinkedHashSet<Int>()
+class KeyState(
+    private val consumer: (usage: Int) -> Unit = {},
+    private val send: (modifiers: Int, usages: IntArray) -> Unit,
+) {
+    /** Physical key usage to the usage actually sent (they differ under Fn). */
+    private val pressed = LinkedHashMap<Int, Int>()
     private var held = 0
     private var used = 0
     var latched = 0
         private set
 
-    private fun report() = send(held or latched, pressed.toList().take(6).toIntArray())
+    private fun report() = send((held or latched) and FN.inv(), pressed.values.toList().take(6).toIntArray())
 
     fun down(key: Key) {
         if (key.modifier != 0) {
             held = held or key.modifier
             used = used and key.modifier.inv()
-        } else {
-            used = used or held
-            pressed.add(key.usage)
-            report()
+            return
         }
+        used = used or held
+        var usage = key.usage
+        if ((held or latched) and FN != 0) {
+            FnLayer.consumer(usage)?.let { latched = 0; return consumer(it) }
+            usage = FnLayer.key(usage)
+        }
+        pressed[key.usage] = usage
+        report()
     }
 
     fun up(key: Key) {
         if (key.modifier != 0) {
             held = held and key.modifier.inv()
-            if (used and key.modifier == 0) latched = latched xor key.modifier else report()
-        } else if (pressed.remove(key.usage)) {
+            if (used and key.modifier == 0) latched = latched xor key.modifier
+            else if (key.modifier != FN) report()
+        } else if (pressed.remove(key.usage) != null) {
             if (pressed.isEmpty()) latched = 0
             report()
         }

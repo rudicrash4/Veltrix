@@ -37,6 +37,8 @@ class VeltrixAccessibilityService : AccessibilityService() {
     private var dragIdle = false
     private var dragX = 0f
     private var dragY = 0f
+    private var drag = 0
+    private val liftTouch = Runnable { endDrag() }
     private val hideLater = Runnable { hidePointer() }
 
     override fun onServiceConnected() {
@@ -59,7 +61,7 @@ class VeltrixAccessibilityService : AccessibilityService() {
     /** Drops pending work, lifts a held finger and removes the pointer. */
     fun release() {
         queue.clear()
-        if (dragging) { dragging = false; driveDrag() }
+        endDrag()
         hidePointer()
     }
 
@@ -110,7 +112,7 @@ class VeltrixAccessibilityService : AccessibilityService() {
     }
 
     private fun enqueue(parts: List<GestureDescription>) {
-        if (queue.size >= 16) return
+        if (queue.size >= 4) return // a long backlog would play out seconds late
         queue.add(parts)
         next()
     }
@@ -178,7 +180,7 @@ class VeltrixAccessibilityService : AccessibilityService() {
             2 -> enqueue(listOf(one(stroke(at, 0, 60))))
             3 -> enqueue(listOf(one(stroke(at, 0, 700))))
             4 -> startDrag()
-            5 -> if (dragging) { dragging = false; if (dragIdle) driveDrag() }
+            5 -> endDrag()
             6 -> {
                 val to = (y + b * unit).coerceIn(0f, s.y - 1f)
                 if (to != y && queue.size < 2) enqueue(listOf(one(stroke(Path().apply { moveTo(x, y); lineTo(x, to) }, 0, 100))))
@@ -188,32 +190,108 @@ class VeltrixAccessibilityService : AccessibilityService() {
 
     /** A live drag is one finger kept down through a chain of continued strokes. */
     private fun startDrag() {
-        if (dragging || dragStroke != null) return
+        if (dragging) return
         generation++ // abandons a running gesture, which the new one cancels anyway
         busy = false
         queue.clear()
+        val id = ++drag // callbacks of an earlier drag are ignored from now on
         dragging = true
         dragIdle = false
         dragX = x; dragY = y
         val first = stroke(Path().apply { moveTo(x, y) }, 0, 40, true)
         dragStroke = first
-        dispatch(one(first)) { ok -> dragStep(ok) }
+        dispatch(one(first)) { ok -> if (id == drag) dragStep(id, ok) }
     }
 
-    private fun dragStep(ok: Boolean) {
+    private fun endDrag() {
+        handler.removeCallbacks(liftTouch)
+        if (!dragging) return
+        dragging = false
+        if (dragIdle) driveDrag()
+    }
+
+    private fun dragStep(id: Int, ok: Boolean) {
         if (!ok) { dragging = false; dragStroke = null; next(); return }
         if (dragging && x == dragX && y == dragY) dragIdle = true else driveDrag()
     }
 
     private fun driveDrag() {
         val previous = dragStroke ?: return
+        val id = drag
         dragIdle = false
         val last = !dragging
         val path = Path().apply { moveTo(dragX, dragY); if (x != dragX || y != dragY) lineTo(x, y) }
         dragX = x; dragY = y
         val part = previous.continueStroke(path, 0, 30, !last)
         dragStroke = if (last) null else part
-        dispatch(one(part)) { ok -> if (last) next() else dragStep(ok) }
+        dispatch(one(part)) { ok -> if (id == drag) { if (last) next() else dragStep(id, ok) } }
+    }
+
+    /** The controller's finger, live. phase: 1 down, 2 move, 3 up, 4 cancel. */
+    fun touch(phase: Int, nx: Float, ny: Float) {
+        val s = size()
+        val tx = (nx * (s.x - 1)).coerceIn(0f, s.x - 1f)
+        val ty = (ny * (s.y - 1)).coerceIn(0f, s.y - 1f)
+        if (phase == 1) {
+            hidePointer()
+            endDrag()
+            x = tx; y = ty
+            startDrag()
+        } else if (dragging) {
+            x = tx; y = ty
+            if (phase == 2) { if (dragIdle) driveDrag() } else endDrag()
+        }
+        handler.removeCallbacks(liftTouch)
+        // A lost "up" message must not leave a finger on the screen.
+        if (dragging) handler.postDelayed(liftTouch, 10_000)
+    }
+
+    /** Editing keys that are possible without the Veltrix keyboard. False if this one is not. */
+    fun keyEvent(usage: Int, modifiers: Int): Boolean {
+        if (usage == 0x2B && modifiers and 12 != 0) { nav(3); return true } // Alt/Meta+Tab
+        if (usage == 0x29) { nav(1); return true }
+        if (modifiers and 1 != 0) {
+            when (usage) {
+                0x04 -> edit { t, _, _ -> t to -1 }
+                0x06 -> key(12)
+                0x1B -> key(13)
+                0x19 -> key(14)
+                else -> return false
+            }
+            return true
+        }
+        if (modifiers and 12 != 0) return false
+        when (usage) {
+            0x28 -> {
+                val node = focused() ?: return false
+                val sent = Build.VERSION.SDK_INT >= 30 &&
+                    node.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
+                if (!sent) type("\n")
+            }
+            0x2A -> key(2)
+            0x4C -> key(3)
+            0x2B -> type("\t")
+            0x50 -> caret { _, at -> at - 1 }
+            0x4F -> caret { _, at -> at + 1 }
+            0x4A -> caret { t, at -> t.lastIndexOf('\n', at - 1) + 1 }
+            0x4D -> caret { t, at -> t.indexOf('\n', at).let { if (it < 0) t.length else it } }
+            else -> return false
+        }
+        return true
+    }
+
+    private fun caret(target: (String, Int) -> Int) {
+        val node = focused() ?: return
+        val text = if (node.isShowingHintText) "" else node.text?.toString().orEmpty()
+        val at = node.textSelectionEnd.let { if (it in 0..text.length) it else text.length }
+        select(node, target(text, at).coerceIn(0, text.length))
+    }
+
+    private fun select(node: AccessibilityNodeInfo, start: Int, end: Int = start) {
+        node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, Bundle().apply {
+            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, start)
+            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, end)
+        })
     }
 
     private fun showPointer() {
@@ -273,12 +351,10 @@ class VeltrixAccessibilityService : AccessibilityService() {
         val start = node.textSelectionStart.let { if (it in 0..text.length) it else text.length }
         val end = node.textSelectionEnd.let { if (it in start..text.length) it else start }
         val (value, position) = transform(text, start, end)
+        if (position < 0) return select(node, 0, text.length)
         node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT,
             Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value) })
-        node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, Bundle().apply {
-            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, position)
-            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, position)
-        })
+        select(node, position)
     }
 
     fun type(value: String) = edit { t, s, e -> t.replaceRange(s, e, value) to s + value.length }

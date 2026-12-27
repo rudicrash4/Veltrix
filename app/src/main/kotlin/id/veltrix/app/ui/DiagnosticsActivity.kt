@@ -18,17 +18,18 @@ class DiagnosticsActivity : BaseActivity() {
             val rt = Runtime.getRuntime()
             appendLine("${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
             appendLine("PSS ${info.totalPss / 1024} MB, Java heap ${(rt.totalMemory() - rt.freeMemory()) / 1048576} MB, native heap ${Debug.getNativeHeapAllocatedSize() / 1048576} MB")
-            appendLine("Bluetooth HID: ${Hid.state}, permission=${Hid.hasPermission(this@DiagnosticsActivity)}")
+            appendLine("Bluetooth HID: ${Hid.state}, permission=${Hid.hasPermission(this@DiagnosticsActivity)}, reports sent=${Hid.sent} failed=${Hid.failed}")
+            appendLine("USB: ${id.veltrix.app.usb.UsbHid.state}, reports sent=${id.veltrix.app.usb.UsbHid.sent} failed=${id.veltrix.app.usb.UsbHid.failed}")
             val target = id.veltrix.app.target.TargetController.get(this@DiagnosticsActivity)
             val a11y = id.veltrix.app.target.VeltrixAccessibilityService
-            appendLine("Accessibility: enabled=${target.accessibilityEnabled()} connected=${target.accessibilityRunning()} restrictedLikely=${Restriction.likely(this@DiagnosticsActivity)}")
+            append(Restriction.report(this@DiagnosticsActivity))
             appendLine("Gestures: completed=${a11y.completed} cancelled=${a11y.cancelled} rejected=${a11y.rejected}")
             appendLine("Veltrix keyboard: ${target.imeEnabled()}")
             appendLine("Target Mode: ${target.status.enabled}")
             appendLine()
             append(AppLog.dump())
         }
-        c.button(R.string.copy_log) {
+        c.button(R.string.copy_log, R.drawable.ic_clipboard) {
             getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Veltrix", report))
         }
         c.label(report, 13f).setTextIsSelectable(true)

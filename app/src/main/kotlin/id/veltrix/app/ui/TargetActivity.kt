@@ -41,15 +41,18 @@ class TargetActivity : BaseActivity() {
             c.label(getString(R.string.pair_request, p.name, p.fingerprint.take(16)))
             val remember = CheckBox(this).apply { setText(R.string.remember_device); isChecked = p.remembered; minHeight = dp(48) }
             c.addView(remember)
-            c.grid(2, listOf(getString(R.string.accept) to { target.approve(remember.isChecked) }, getString(R.string.reject) to { target.reject() }))
+            c.grid(2, listOf(
+                Triple(getString(R.string.accept), R.drawable.ic_check) { target.approve(remember.isChecked) },
+                Triple(getString(R.string.reject), R.drawable.ic_close) { target.reject() },
+            ))
         }
         s.connectedName?.let { name ->
             c.label(getString(R.string.controlled_by, name), 18f)
             if (s.streaming) c.label(getString(R.string.screen_shared))
-            c.button(R.string.stop_session) { target.stopSession() }
-            c.button(R.string.files) { startActivity(Intent(this, FilesActivity::class.java).putExtra("target", true)) }
+            c.button(R.string.stop_session, R.drawable.ic_close) { target.stopSession() }
+            c.button(R.string.files, R.drawable.ic_files) { startActivity(Intent(this, FilesActivity::class.java).putExtra("target", true)) }
         }
-        c.button(if (s.enabled) R.string.disable_target else R.string.enable_target) {
+        c.button(if (s.enabled) R.string.disable_target else R.string.enable_target, R.drawable.ic_power) {
             if (s.enabled) target.disable() else enable()
         }
         c.label(getString(R.string.permissions), 18f)
@@ -86,14 +89,20 @@ class TargetActivity : BaseActivity() {
         val label = if (running) R.string.a11y_running else if (enabled) R.string.a11y_not_running else R.string.a11y_off
         c.label(getString(R.string.capability_touch, getString(label)))
         if (enabled && !running) c.label(getString(R.string.a11y_restart_help))
-        if (!running && Restriction.likely(this)) {
-            c.label(getString(R.string.restricted_help))
-            c.button(R.string.open_app_info) {
+        if (!enabled) {
+            c.label(getString(R.string.restricted_help), 13f)
+            c.button(R.string.open_app_info, R.drawable.ic_info) {
                 startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", packageName, null)))
             }
         }
         c.button(R.string.open_accessibility) { explain(R.string.accessibility_why, Settings.ACTION_ACCESSIBILITY_SETTINGS) }
-        if (!running) return
+        if (!running) {
+            c.button(R.string.a11y_report, R.drawable.ic_clipboard) {
+                getSystemService(ClipboardManager::class.java)
+                    .setPrimaryClip(android.content.ClipData.newPlainText("Veltrix", Restriction.report(this)))
+            }
+            return
+        }
         // Self test: the service taps this button exactly as a remote command would.
         var clicked = false
         val probe = c.button(R.string.a11y_test) {

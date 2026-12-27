@@ -9,6 +9,10 @@
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+    <!-- Finding nearby devices; never used to derive location. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -17,6 +21,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
 
     <application
         android:name=".ui.VeltrixApp"
@@ -32,9 +37,9 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity android:name=".ui.TouchpadActivity" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
-        <activity android:name=".ui.KeyboardActivity" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" android:windowSoftInputMode="adjustResize" />
-        <activity android:name=".ui.ShortcutsActivity" />
+        <activity android:name=".ui.ControlActivity" android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
+        <activity android:name=".ui.UsbActivity" />
         <activity android:name=".ui.BluetoothActivity" />
         <activity android:name=".ui.DevicesActivity" android:exported="true" android:launchMode="singleTop">
             <intent-filter>
@@ -44,7 +49,6 @@
                 <data android:scheme="veltrix" android:host="pair" />
             </intent-filter>
         </activity>
-        <activity android:name=".ui.RemoteActivity" />
         <activity android:name=".ui.ScreenActivity" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
         <activity android:name=".ui.FilesActivity" />
         <activity android:name=".ui.TargetActivity" android:launchMode="singleTop" />
@@ -55,7 +59,7 @@
             android:foregroundServiceType="connectedDevice" />
         <service android:name=".target.TargetService" android:exported="false"
             android:foregroundServiceType="connectedDevice|mediaProjection" />
-        <service android:name=".target.VeltrixAccessibilityService" android:exported="false"
+        <service android:name=".target.VeltrixAccessibilityService" android:exported="true"
             android:label="@string/accessibility_label"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>

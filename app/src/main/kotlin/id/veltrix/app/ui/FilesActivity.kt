@@ -23,7 +23,7 @@ class FilesActivity : BaseActivity() {
         accepting = savedInstanceState?.getInt("accepting", -1) ?: -1
         val c = screen(R.string.files)
         c.label(getString(R.string.files_note))
-        c.button(R.string.send_file) {
+        c.button(R.string.send_file, R.drawable.ic_send) {
             startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 1)
         }
         list = column().also { c.addView(it, MATCH, WRAP) }
@@ -64,15 +64,15 @@ class FilesActivity : BaseActivity() {
             }
             if (t.incoming && t.state == TransferState.OFFERED) {
                 list.grid(2, listOf(
-                    getString(R.string.accept) to {
+                    Triple(getString(R.string.accept), R.drawable.ic_check) {
                         accepting = t.id
                         startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                             .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, t.name), 2)
                     },
-                    getString(R.string.reject) to { files.reject(t.id) },
+                    Triple(getString(R.string.reject), R.drawable.ic_close) { files.reject(t.id) },
                 ))
             } else if (t.state == TransferState.ACTIVE || t.state == TransferState.OFFERED) {
-                list.button(getString(android.R.string.cancel)) { files.cancel(t.id) }
+                list.button(getString(android.R.string.cancel), R.drawable.ic_close) { files.cancel(t.id) }
             }
         }
     }

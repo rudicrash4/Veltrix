@@ -81,5 +81,7 @@ class Discovery(context: Context) {
         browse?.let { runCatching { nsd.stopServiceDiscovery(it) } }
         browse = null
         pending.clear()
+        // A resolve still in flight may never call back; it must not block the next search.
+        resolving = false
     }
 }

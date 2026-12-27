@@ -1,0 +1,12 @@
+<!-- Static gradient with one soft glow: depth behind the glass panels without runtime blur. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape><gradient android:angle="270" android:startColor="@color/backdrop_top" android:endColor="@color/backdrop_bottom" /></shape>
+    </item>
+    <item>
+        <shape>
+            <gradient android:type="radial" android:centerX="0.85" android:centerY="0.1" android:gradientRadius="320dp"
+                android:startColor="@color/glow" android:endColor="#00000000" />
+        </shape>
+    </item>
+</layer-list>

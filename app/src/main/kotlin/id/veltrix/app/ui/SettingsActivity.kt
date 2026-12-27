@@ -12,12 +12,13 @@ class SettingsActivity : BaseActivity() {
         super.onCreate(savedInstanceState)
         val c = screen(R.string.settings)
         c.label(getString(R.string.language), 18f)
-        c.grid(3, listOf(getString(R.string.follow_system) to { set("lang", "") }, "Indonesia" to { set("lang", "id") }, "English" to { set("lang", "en") }))
+        c.grid(3, listOf(Triple(getString(R.string.follow_system), 0) { set("lang", "") },
+            Triple("Indonesia", 0) { set("lang", "id") }, Triple("English", 0) { set("lang", "en") }))
         c.label(getString(R.string.theme), 18f)
         c.grid(3, listOf(
-            getString(R.string.follow_system) to { set("theme", "") },
-            getString(R.string.light) to { set("theme", "light") },
-            getString(R.string.dark) to { set("theme", "dark") },
+            Triple(getString(R.string.follow_system), 0) { set("theme", "") },
+            Triple(getString(R.string.light), 0) { set("theme", "light") },
+            Triple(getString(R.string.dark), 0) { set("theme", "dark") },
         ))
         c.label(getString(R.string.sensitivity), 18f)
         val bar = SeekBar(this).apply {
@@ -41,7 +42,7 @@ class SettingsActivity : BaseActivity() {
         }
         clipboard.setOnCheckedChangeListener { _, on -> Prefs.of(this).edit().putBoolean("clipboard", on).apply() }
         c.addView(clipboard)
-        c.button(R.string.app_permissions) {
+        c.button(R.string.app_permissions, R.drawable.ic_settings) {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
         }
     }
