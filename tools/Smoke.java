@@ -9,7 +9,7 @@ public class Smoke {
     NativeCore n = new NativeCore();
     check(n.hidDescriptor().length > 100, "descriptor");
     check(n.keyboardReport(1, new int[] {4, 5}).length == 8, "keyboard");
-    check(n.mouseReport(1, 500, 0, 0)[1] == 127, "mouse");
+    check(n.mouseReport(1, 500, 0, 0, 0)[1] == 127, "mouse");
     check(n.consumerReport(0xCD)[0] == (byte) 0xCD, "consumer");
     check(Arrays.equals(n.textToHid("aé"), new int[] {4, -1}), "text");
     byte[] frame = n.encodeFrame(23, 7, new byte[] {1, 0, 0, 0, 0, 0, 0, 0, 0});

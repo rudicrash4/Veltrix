@@ -20,6 +20,7 @@ class WifiLink(private val client: Controller) : ControlLink {
 
     override fun move(dx: Int, dy: Int) = client.pointerMove(dx, dy)
     override fun scroll(steps: Int) = client.pointerScroll(steps)
+    override fun pan(steps: Int) = client.pointerPan(steps)
 
     override fun button(mask: Int, down: Boolean) {
         // Only the primary button can be held; the secondary one is a long press.

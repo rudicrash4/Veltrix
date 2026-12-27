@@ -1,42 +1,39 @@
-# Status Implementasi (0.3.0)
+# Status Implementasi (0.4.0)
 
-Semua perubahan 0.3.0 **belum diuji pada perangkat fisik**.
+Semua perubahan 0.4.0 **belum diuji pada perangkat fisik**. Pengguna Bluetooth harus **hapus pairing lalu pairing ulang** (deskriptor HID berubah).
 
-## Hasil uji fisik pemilik (versi 0.2.0)
-Galaxy A07 dan Oppo A18: lebih lancar. Oppo: Aksesibilitas tidak bisa diaktifkan dan tidak ada opsi "izinkan setelan terbatas".
-Bluetooth: kursor lag/loncat, scroll patah (saat Wi-Fi aktif). Wi-Fi: mouse lancar, UI dan tombol klik kurang rapi.
-Screen control: sentuhan tertunda sampai beberapa detik.
+## Hasil uji fisik pemilik (versi 0.3.0)
+USB lancar. Bluetooth (tanpa Wi-Fi): kursor patah/loncat/terlalu cepat, tombol kadang tidak merespons. Wi-Fi mouse lancar tetapi
+berperilaku lain dari Bluetooth di Blockbench Web.
 
-## Diuji otomatis (emulator Android 15 dan 16, satu emulator sebagai pengendali sekaligus target)
-- Pairing, TLS, sambung ulang, tap/swipe/pointer/drag, sentuhan langsung (turun-gerak-angkat).
-- Teks dan Backspace lewat Aksesibilitas; frame video didekode dan di-ACK; kirim file 3 MB.
-- Semua layar dan tab terbuka; keyboard muat di portrait dan landscape; rotasi tetap benar saat bahasa/tema dipilih.
-- APK release (R8) terpasang, terbuka, dan layanan Aksesibilitasnya tersambung.
-- Unit test: antrean report HID, urutan request USB AOA, pembatas frame video, pemetaan tombol, layer Fn, validasi protokol Rust.
-
-## Diuji sebagian
-- USB: hanya byte request (unit test) dan tampilan "tidak didukung" di emulator.
-- Keyboard Veltrix (IME) menerima KEY_EVENT: hanya pemetaan kode yang diuji.
+## Diuji otomatis (emulator Android 15 dan 16, lulus)
+- Antrean report: penggabungan, batas, urutan klik, kirim ulang report gagal; modifier + klik; gain pointer; ukuran trackpad.
+- Trackpad 3:4 di mouse dan combo (BT, USB, Wi-Fi), portrait dan landscape; keyboard muat di mode keyboard dan combo.
+- Koneksi Wi-Fi: setujui tanpa langkah di pengendali, tolak, perangkat tersimpan tetap bertanya, terima otomatis hanya bila diaktifkan, cabut kepercayaan.
+- Sambung ulang, sentuhan/pointer, teks, video, transfer file, APK release terpasang dan terbuka.
 
 ## Belum diuji
-- Bluetooth: discovery, pairing, reconnect, kelancaran kursor, koeksistensi dengan Wi-Fi 2,4 GHz.
-- USB pada dua ponsel nyata (termasuk apakah A07/A18 menerima HID dari host Android).
-- Penurunan delay Screen Control pada jaringan nyata; CPU, baterai.
-- Samsung One UI dan Oppo ColorOS, termasuk efek `exported="true"` pada Aksesibilitas Oppo.
+- Bluetooth sama sekali (emulator tidak mendukung): kelancaran, klik, scroll, scroll horizontal, QoS, discovery, pairing, reconnect,
+  dengan dan tanpa Wi-Fi. Penyebab lag adalah dugaan kuat dari laporan proyek lain, belum dibuktikan pada ponsel pengguna.
+- USB fisik setelah report mouse menjadi 5 byte.
+- Wi-Fi tanpa internet (tidak ada kode yang memakai internet, tetapi tidak diuji khusus), Blockbench, CPU, latensi, baterai.
+- Dialog pengaturan mouse (dibuka dan digeser) tidak diuji otomatis.
 
-## Batasan Android / perangkat
-- Restricted settings tidak bisa dan tidak akan dilewati. Jika ColorOS tidak memberi opsi, Aksesibilitas tidak aktif;
-  mouse/keyboard Bluetooth atau USB serta melihat layar tetap bisa. Jalur resmi lain: pemasangan lewat toko aplikasi atau `adb install`.
-- Tanpa root, aplikasi tidak bisa menjadikan ponsel USB HID *device*; mode USB hanya berjalan dengan ponsel pengendali sebagai host.
-- Tanpa keyboard Veltrix, F1-F12 dan sebagian kombinasi tidak bisa dikirim lewat Wi-Fi (tombolnya diredupkan).
+## Batasan Android
+- Lewat Wi-Fi hanya sentuhan yang bisa disuntikkan; klik tengah dan modifier + klik tidak tersedia.
+- Tanpa root, ponsel tidak bisa menjadi perangkat USB HID; mode USB membutuhkan pengendali sebagai host.
+- Restricted settings (Oppo) tidak dilewati.
+- Kelas perangkat Bluetooth hanya perkiraan dukungan HID; kepastian baru ada setelah tersambung.
 
 ## Masalah yang diketahui
-- APK ditandatangani kunci debug; bila pemasangan ditolak karena tanda tangan berbeda, copot versi lama dulu.
-- Belum ada review independen.
+- Koneksi pertama tanpa QR bergantung pada pencocokan kode yang opsional (lihat SECURITY.md).
+- APK ditandatangani kunci debug; bila pemasangan ditolak, copot versi lama.
+- Audit hanya oleh penulis; tidak ada review independen atau pemeriksaan kebocoran memori khusus.
 
 ## Urutan uji fisik yang disarankan
-1. Pasang 0.3.0 di kedua ponsel.
-2. Bluetooth: cari perangkat, pairing, gerak dan scroll; ulangi dengan Wi-Fi mati, 2,4 GHz, 5 GHz.
-3. USB: ikuti petunjuk di layar Kabel USB, coba kedua arah (Samsung host, lalu Oppo host).
-4. Wi-Fi: Direct Touch (geser lama, ketuk cepat), keyboard.
-5. Oppo: coba aktifkan Aksesibilitas; jika gagal, "Salin laporan aksesibilitas" di layar Target dan kirimkan.
+1. Pasang 0.4.0; hapus pairing Bluetooth di kedua perangkat, pairing ulang.
+2. Bluetooth: gerak pelan/cepat, klik kiri/tengah/kanan, drag, scroll. Bila patah, Pengaturan mouse > Laju laporan 45; bila lambat, 90.
+3. Ulangi dengan Wi-Fi menyala (2,4 GHz dan 5 GHz).
+4. USB: pastikan masih lancar.
+5. Combo mode, dan Ctrl/Shift + klik di Blockbench lewat Bluetooth/USB.
+6. Wi-Fi: hubungkan, setujui di Target.

@@ -295,6 +295,11 @@ class TargetController private constructor(private val context: Context) : Targe
                 main.removeCallbacks(dropGrace)
                 return approve(false)
             }
+            if (store.devices().any { it.fingerprint == s.fingerprint && it.autoAccept }) {
+                // The TLS handshake proved the controller holds the key the user trusted.
+                AppLog.add("trusted controller accepted")
+                return approve(false)
+            }
             publish()
             val open = Intent(context, id.veltrix.app.ui.TargetActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             service?.alert(context.getString(R.string.notify_pairing, s.name, s.code), open)
@@ -432,7 +437,10 @@ class TargetController private constructor(private val context: Context) : Targe
         s.approved = true
         s.id = ByteArray(16).also { SecureRandom().nextBytes(it) }
         s.control.send(Msg.PAIR_ACCEPT, payload { write(s.id); writeInt(capabilities()) })
-        if (remember) store.save(SavedDevice(s.fingerprint, s.name, s.source, 0, System.currentTimeMillis()))
+        if (remember) {
+            val auto = store.devices().any { it.fingerprint == s.fingerprint && it.autoAccept }
+            store.save(SavedDevice(s.fingerprint, s.name, s.source, 0, System.currentTimeMillis(), auto))
+        }
         store.log(s.name, "connected")
         service?.clearAlert()
         holdLocks(true)
@@ -534,6 +542,11 @@ class TargetController private constructor(private val context: Context) : Targe
     }
 
     override fun trustedControllers() = store.devices()
+
+    override fun setAutoAccept(fingerprint: String, on: Boolean) {
+        store.devices().firstOrNull { it.fingerprint == fingerprint }?.let { store.save(it.copy(autoAccept = on)) }
+        publish()
+    }
 
     override fun revoke(fingerprint: String) {
         store.forget(fingerprint)

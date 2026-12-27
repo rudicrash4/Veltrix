@@ -111,6 +111,23 @@ class KeyState(
     private var used = 0
     var latched = 0
         private set
+    private var attached = false
+
+    /** A mouse button or the wheel is about to be used: the host must see the modifiers now. */
+    fun attach() {
+        if ((held or latched) and FN.inv() == 0) return
+        used = used or held
+        attached = true
+        report()
+    }
+
+    /** The click or drag ended: latched modifiers are used up, as after a key. */
+    fun detach() {
+        if (!attached) return
+        attached = false
+        latched = 0
+        report()
+    }
 
     private fun report() = send((held or latched) and FN.inv(), pressed.values.toList().take(6).toIntArray())
 
@@ -133,8 +150,11 @@ class KeyState(
     fun up(key: Key) {
         if (key.modifier != 0) {
             held = held and key.modifier.inv()
-            if (used and key.modifier == 0) latched = latched xor key.modifier
-            else if (key.modifier != FN) report()
+            if (used and key.modifier == 0) {
+                latched = latched xor key.modifier
+                // A latched modifier switched off again after a scroll used it.
+                if (attached && (held or latched) == 0) { attached = false; report() }
+            } else if (key.modifier != FN) report()
         } else if (pressed.remove(key.usage) != null) {
             if (pressed.isEmpty()) latched = 0
             report()
@@ -143,7 +163,7 @@ class KeyState(
 
     fun clear() {
         pressed.clear()
-        held = 0; used = 0; latched = 0
+        held = 0; used = 0; latched = 0; attached = false
         send(0, IntArray(0))
     }
 }

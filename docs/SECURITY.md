@@ -66,3 +66,9 @@ Consider malicious devices on the same Wi-Fi, replayed messages, pairing brute f
 ## 8. Platform limits
 
 Veltrix cannot bypass Android secure-window flags, DRM/protected content, lock-screen protections, permission dialogs, or OS restrictions. Accessibility is powerful and must remain opt-in, visible, and revocable.
+
+## 9. Decision: approval on the target only (0.4.0)
+- **Context:** the user wanted "request, approve on target, connected" with no step on the controller.
+- **Unchanged:** TLS 1.3 with mutual authentication, per-session keys and ids, commit/reveal code, 60 s approval timeout, rate limit, explicit reject and disconnect.
+- **Trade-off:** on a first connection to a discovered or typed address the controller has no pinned key. If both users skip comparing the code, an attacker on the same network could sit in between. The code is shown on both screens for that check; QR pairing pins the target key without it. The controller warns when a saved name appears with a different key.
+- **Trusted devices:** automatic accept is per controller certificate, off by default, set only on the target, removed by revoking the device.

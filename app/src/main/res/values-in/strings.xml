@@ -65,9 +65,6 @@
     <string name="saved_devices">Perangkat tersimpan (tekan lama untuk melupakan)</string>
     <string name="forget_device">Lupakan %1$s?</string>
     <string name="history">Riwayat</string>
-    <string name="compare_code">Pastikan %1$s menampilkan kode yang sama, lalu konfirmasi di sini dan terima di sana.</string>
-    <string name="waiting_approval">Menunggu %1$s menerima. Kode harus sama.</string>
-    <string name="codes_match">Kode sama</string>
     <string name="screen_control">Kendali layar</string>
     <string name="files">Berkas</string>
     <string name="fail_unreachable">Perangkat tidak terjangkau. Periksa jaringan Wi-Fi dan alamat.</string>
@@ -110,7 +107,6 @@
     <string name="target_on">Mode Target AKTIF</string>
     <string name="target_off">Mode Target mati</string>
     <string name="enable_target">Aktifkan Mode Target</string>
-    <string name="pair_request">%1$s ingin mengendalikan ponsel ini. Ia hanya bisa memakai yang Anda izinkan di bawah. Terima hanya jika kode di kedua ponsel sama.\nID %2$s</string>
     <string name="controlled_by">Dikendalikan oleh %1$s</string>
     <string name="screen_shared">Layar Anda sedang dibagikan</string>
     <string name="permissions">Kemampuan</string>
@@ -176,8 +172,27 @@
     <string name="keyboard_sub">Layout PC lengkap, portrait atau landscape.</string>
     <string name="shortcuts_sub">Pintasan, media, dan navigasi.</string>
     <string name="wifi_keyboard_note">Tombol yang redup memerlukan keyboard Veltrix aktif di ponsel lain.</string>
-    <string name="not_connected">Belum tersambung. Kembali dan sambungkan dulu.</string>
     <string name="remote_needs_ime">Tombol itu memerlukan keyboard Veltrix dan kolom teks di ponsel lain.</string>
     <string name="a11y_report">Salin laporan aksesibilitas</string>
     <string name="restricted_help">Jika Android menampilkan \"Setelan terbatas\" saat mengaktifkan Veltrix: 1) tekan Oke pada pesan itu, 2) buka Info aplikasi, 3) ketuk menu ⋮ lalu pilih Izinkan setelan terbatas (baru muncul setelah langkah 1), 4) aktifkan Veltrix lagi.\nSebagian ponsel, termasuk beberapa model OPPO, tidak menampilkan opsi itu. Veltrix tidak bisa dan tidak akan mengakalinya. Ponsel lain tetap bisa mengendalikan ponsel ini dengan mouse dan keyboard Bluetooth atau USB tanpa Aksesibilitas, dan melihat layar lewat Wi-Fi tetap jalan.</string>
+    <string name="acceleration">Akselerasi pointer</string>
+    <string name="pointer_speed">Kecepatan pointer (geser cepat)</string>
+    <string name="scroll_sensitivity">Sensitivitas scroll</string>
+    <string name="side_scroll_sensitivity">Sensitivitas scroll horizontal</string>
+    <string name="report_rate">Laju laporan Bluetooth: %1$d per detik</string>
+    <string name="report_rate_help">Jika kursor patah-patah atau meloncat, turunkan. Jika terasa lambat mengikuti, naikkan.</string>
+    <string name="mouse_settings">Pengaturan mouse</string>
+    <string name="reset_default">Kembalikan bawaan</string>
+    <string name="combo">Combo</string>
+    <string name="combo_sub">Keyboard dan trackpad bersamaan.</string>
+    <string name="real_mouse_bt">Pakai mouse asli (Bluetooth)</string>
+    <string name="real_mouse_usb">Pakai mouse asli (USB)</string>
+    <string name="touch_emulation_note">Lewat Wi-Fi ponsel lain menerima sentuhan, bukan event mouse. Untuk aplikasi web yang butuh mouse, sambungkan juga Bluetooth atau USB.</string>
+    <string name="tap_to_reconnect">Belum tersambung. Ketuk di sini untuk menyambung lagi.</string>
+    <string name="waiting_approval">Menunggu %1$s menerima.</string>
+    <string name="optional_code">Kode keamanan %1$s. Tidak perlu diketik; cocokkan dengan ponsel lain jika ingin memastikan tidak ada pihak di tengah.</string>
+    <string name="identity_changed">Peringatan: ponsel tersimpan dengan nama ini memakai kunci berbeda. Cocokkan kode sebelum lanjut.</string>
+    <string name="pair_request">%1$s ingin mengendalikan ponsel ini. Ia hanya bisa memakai yang Anda izinkan di bawah.\nID %2$s</string>
+    <string name="auto_accept">Terima otomatis tanpa bertanya</string>
+    <string name="not_connected">Belum tersambung. Kembali dan sambungkan dulu.</string>
 </resources>

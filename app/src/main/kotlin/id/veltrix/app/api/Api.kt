@@ -18,14 +18,18 @@ object Capability { const val TOUCH = 1; const val TEXT = 2; const val SCREEN = 
 
 /** id = stable NSD name or cert fingerprint. fingerprint is hex and non-null when pinned (QR or saved). */
 data class Peer(val id: String, val name: String, val host: String, val port: Int, val fingerprint: String? = null, val qrToken: String? = null)
-data class SavedDevice(val fingerprint: String, val name: String, val host: String, val port: Int, val lastSeen: Long)
+/** `autoAccept` is only set on the target, by its user, for one trusted controller. */
+data class SavedDevice(val fingerprint: String, val name: String, val host: String, val port: Int, val lastSeen: Long, val autoAccept: Boolean = false)
 data class HistoryEntry(val time: Long, val name: String, val event: String)
 
 sealed class LinkState {
     object Idle : LinkState()
     data class Connecting(val name: String) : LinkState()
-    /** Show the code; the target user has to compare and accept. */
-    data class AwaitingApproval(val name: String, val code: String, val needsConfirm: Boolean) : LinkState()
+    /**
+     * The target user has to accept. Comparing `code` is optional; `changedIdentity` means a saved
+     * phone with this name had a different key.
+     */
+    data class AwaitingApproval(val name: String, val code: String, val changedIdentity: Boolean = false) : LinkState()
     data class Connected(val name: String, val capabilities: Int) : LinkState()
     /** Link dropped unexpectedly; an authenticated resume is being attempted. */
     data class Reconnecting(val name: String, val attempt: Int) : LinkState()
@@ -71,9 +75,6 @@ interface Controller {
     fun parseQr(text: String): Peer?
     fun connect(peer: Peer, remember: Boolean)
     fun disconnect()
-    /** The user confirms both phones show the same code (only needed when the target was not pinned). */
-    fun confirmCode()
-
     fun savedDevices(): List<SavedDevice>
     fun forget(fingerprint: String)
     fun history(): List<HistoryEntry>
@@ -98,6 +99,7 @@ interface Controller {
     fun pointerLongPress()
     fun pointerScroll(steps: Int)
     fun pointerHide()
+    fun pointerPan(steps: Int)
 
     /** A HID usage with its modifiers, for targets with [Capability.KEY_EVENTS]. */
     fun keyEvent(usage: Int, modifiers: Int)
@@ -138,6 +140,8 @@ interface Target {
     fun stopSession()
     fun trustedControllers(): List<SavedDevice>
     fun revoke(fingerprint: String)
+    /** Accept this remembered controller without asking. Off unless the target user turns it on. */
+    fun setAutoAccept(fingerprint: String, on: Boolean)
     fun accessibilityEnabled(): Boolean
     /** Enabled in Settings is not enough: the system must also have connected the service. */
     fun accessibilityRunning(): Boolean

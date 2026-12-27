@@ -95,10 +95,11 @@ class Scanner(private val context: Context, private val onChange: () -> Unit, pr
     val pairingAddress: String? get() = pairing
 
     /** Discovery keeps the radio busy, so it always stops with the screen. */
-    fun stop() {
+    fun stop(closing: Boolean = false) {
         if (hasPermission(context)) adapter?.cancelDiscovery()
         scanning = false
-        if (registered) { context.unregisterReceiver(receiver); registered = false }
+        // The pairing result can arrive while the screen is covered by the system dialog.
+        if (registered && (closing || pairing == null)) { context.unregisterReceiver(receiver); registered = false }
     }
 
     companion object {

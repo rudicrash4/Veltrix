@@ -8,6 +8,8 @@ import id.veltrix.app.ui.FN
 import id.veltrix.app.ui.FnLayer
 import id.veltrix.app.ui.Key
 import id.veltrix.app.ui.KeyState
+import id.veltrix.app.ui.PointerMath
+import id.veltrix.app.ui.padSize
 import id.veltrix.app.usb.Aoa
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -17,22 +19,23 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class InputTest {
-    private fun queue() = ReportQueue { b, x, y, w -> byteArrayOf(b.toByte(), x.toByte(), y.toByte(), w.toByte()) }
+    private fun queue() = ReportQueue { b, x, y, w, p -> byteArrayOf(b.toByte(), x.toByte(), y.toByte(), w.toByte(), p.toByte()) }
     private fun ReportQueue.all() = generateSequence { take() }.map { it.body.map(Byte::toInt) }.toList()
 
     @Test fun motionMergesUntilSent() {
         val q = queue()
         repeat(10) { q.move(5, -2, 0) }
-        assertEquals(listOf(listOf(0, 50, -20, 0)), q.all())
+        assertEquals(listOf(listOf(0, 50, -20, 0, 0)), q.all())
     }
 
     @Test fun backlogIsBoundedAndSplit() {
         val q = queue()
-        q.move(10_000, 0, 100)
+        q.move(10_000, 0, 100, -100)
         val reports = q.all()
         assertEquals(381, reports.sumOf { it[1] })
         assertEquals(12, reports.sumOf { it[3] })
-        assertTrue(reports.all { it[1] <= 127 && it[3] <= 2 })
+        assertEquals(-12, reports.sumOf { it[4] })
+        assertTrue(reports.all { it[1] <= 127 && it[3] <= 2 && it[4] >= -2 })
     }
 
     @Test fun clickKeepsItsPlaceBetweenMoves() {
@@ -41,12 +44,60 @@ class InputTest {
         q.button(1, true)
         q.button(1, false)
         q.move(4, 0, 0)
-        assertEquals(listOf(listOf(0, 3, 0, 0), listOf(1, 0, 0, 0), listOf(0, 0, 0, 0), listOf(0, 4, 0, 0)), q.all())
+        assertEquals(
+            listOf(listOf(0, 3, 0, 0, 0), listOf(1, 0, 0, 0, 0), listOf(0, 0, 0, 0, 0), listOf(0, 4, 0, 0, 0)), q.all())
+    }
+
+    @Test fun unsentReportsAreNotLost() {
+        val q = queue()
+        q.button(1, true); q.button(1, false)
+        val press = q.take()!!
+        q.retry(press)
+        assertEquals("the press still goes first", listOf(1, 0), q.all().map { it[0] })
+        q.move(10, 0, 0)
+        val motion = q.take()!!
+        q.move(5, 0, 0)
+        q.retry(motion)
+        assertEquals("unsent motion merges with newer motion", listOf(listOf(0, 15, 0, 0, 0)), q.all())
+    }
+
+    @Test fun modifiersApplyToClicks() {
+        val sent = ArrayList<List<Int>>()
+        val state = KeyState { m, u -> sent.add(listOf(m) + u.toList()) }
+        val ctrl = Key("Ctrl", modifier = 1)
+        // Held finger.
+        state.down(ctrl); state.attach(); state.detach(); state.up(ctrl)
+        assertEquals(listOf(listOf(1), listOf(1), listOf(0)), sent)
+        // Latched by a tap, used up by one click.
+        sent.clear()
+        state.down(ctrl); state.up(ctrl)
+        state.attach(); state.detach()
+        assertEquals(listOf(listOf(1), listOf(0)), sent)
+        assertEquals(0, state.latched)
+        // Nothing held: a click sends no keyboard report.
+        sent.clear()
+        state.attach(); state.detach()
+        assertTrue(sent.isEmpty())
+    }
+
+    @Test fun padKeepsThreeByFour() {
+        for ((w, h) in listOf(1000 to 1800, 2000 to 900, 500 to 4000, 301 to 403)) {
+            val (pw, ph) = padSize(w, h, 100, 120, 10)
+            assertEquals(pw * 4, ph * 3)
+            assertTrue(pw + 110 <= w && ph + 130 <= h)
+        }
+        assertEquals(0 to 0, padSize(50, 50, 100, 120, 10))
+    }
+
+    @Test fun pointerGainFollowsSettings() {
+        assertEquals(1.5f, PointerMath.gain(1.5f, 50f, 3f, false), 0.001f)
+        assertEquals(4.5f, PointerMath.gain(1.5f, 50f, 3f, true), 0.001f)
+        assertEquals(1.5f, PointerMath.gain(1.5f, 0.2f, 3f, true), 0.001f)
     }
 
     @Test fun clearForgetsEverything() {
         val q = queue()
-        q.button(1, true); q.move(1, 1, 1); q.clear()
+        q.button(1, true); q.move(1, 1, 1, 1); q.clear()
         assertNull(q.take())
         assertEquals(0, q.buttons)
     }

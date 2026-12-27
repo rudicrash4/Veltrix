@@ -4,7 +4,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
-import android.widget.SeekBar
 import id.veltrix.app.R
 
 class SettingsActivity : BaseActivity() {
@@ -20,21 +19,6 @@ class SettingsActivity : BaseActivity() {
             Triple(getString(R.string.light), 0) { set("theme", "light") },
             Triple(getString(R.string.dark), 0) { set("theme", "dark") },
         ))
-        c.label(getString(R.string.sensitivity), 18f)
-        val bar = SeekBar(this).apply {
-            min = 5; max = 40
-            progress = Prefs.of(context).getInt("sensitivity", 15)
-            contentDescription = getString(R.string.sensitivity)
-            minimumHeight = dp(48)
-        }
-        bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(s: SeekBar, value: Int, fromUser: Boolean) {
-                Prefs.of(this@SettingsActivity).edit().putInt("sensitivity", value).apply()
-            }
-            override fun onStartTrackingTouch(s: SeekBar) {}
-            override fun onStopTrackingTouch(s: SeekBar) {}
-        })
-        c.addView(bar, MATCH, WRAP)
         val clipboard = android.widget.CheckBox(this).apply {
             setText(R.string.clipboard_sync)
             isChecked = Prefs.of(context).getBoolean("clipboard", false)

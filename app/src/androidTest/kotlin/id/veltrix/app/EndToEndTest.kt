@@ -17,6 +17,7 @@ import android.widget.Button
 import androidx.test.platform.app.InstrumentationRegistry
 import id.veltrix.app.api.Controller
 import id.veltrix.app.api.ControllerListener
+import id.veltrix.app.api.FailReason
 import id.veltrix.app.api.LinkState
 import id.veltrix.app.api.Peer
 import id.veltrix.app.api.StreamState
@@ -100,8 +101,7 @@ class EndToEndTest {
         await("approval request") { target.status.pending != null && client.state is LinkState.AwaitingApproval }
         main {
             assertEquals("both sides must show the same code", target.status.pending!!.code, (client.state as LinkState.AwaitingApproval).code)
-            target.approve(false)
-            client.confirmCode()
+            target.approve(false) // the controller confirms nothing
         }
         await("connected") { client.state is LinkState.Connected }
 
@@ -218,6 +218,33 @@ class EndToEndTest {
         SystemClock.sleep(2500)
         main { assertTrue("self test passed", texts(content).contains(app.getString(R.string.a11y_test_ok))) }
 
+        // --- rejection and trusted controllers
+        main { client.disconnect() }
+        await("target free") { target.status.connectedName == null }
+        main { client.connect(peer, false) }
+        await("second request") { target.status.pending != null }
+        main { target.reject() }
+        await("rejected") { (client.state as? LinkState.Failed)?.reason == FailReason.REJECTED }
+        main { client.connect(peer, false) }
+        await("third request") { target.status.pending != null }
+        main { target.approve(true) }
+        await("remembered") { client.state is LinkState.Connected }
+        val trusted = main { target.trustedControllers().single() }
+        assertTrue("automatic accept is off by default", !trusted.autoAccept)
+        main { client.disconnect() }
+        await("free again") { target.status.connectedName == null }
+        main { client.connect(peer, false) }
+        await("remembered still asks") { target.status.pending != null }
+        main { target.reject(); client.disconnect() }
+        main { target.setAutoAccept(trusted.fingerprint, true); client.connect(peer, false) }
+        await("accepted without a tap") { client.state is LinkState.Connected }
+        for (tab in listOf("mouse", "combo")) assertPadRatio("wifi", tab)
+        main { target.revoke(trusted.fingerprint) }
+        await("revoked") { target.status.connectedName == null }
+        main { client.connect(peer, false) }
+        await("revoked controller asks again") { target.status.pending != null }
+        main { target.reject() }
+
         // --- explicit disconnect does not reconnect
         main { client.disconnect() }
         await("target idle") { target.status.connectedName == null }
@@ -241,7 +268,7 @@ class EndToEndTest {
             instrumentation.waitForIdleSync()
             main { activity.finish() }
         }
-        for (transport in listOf("bt", "usb", "wifi")) for (tab in listOf("mouse", "keyboard", "shortcuts")) {
+        for (transport in listOf("bt", "usb", "wifi")) for (tab in listOf("mouse", "keyboard", "combo", "shortcuts")) {
             val activity = control(transport, tab)
             instrumentation.waitForIdleSync()
             main { activity.finish() }
@@ -275,7 +302,7 @@ class EndToEndTest {
         }
         val activity = launch("id.veltrix.app.ui.MainActivity")
         main {
-            val pad = id.veltrix.app.ui.TrackpadView(activity, sink, 1.5f)
+            val pad = id.veltrix.app.ui.TrackpadView(activity, sink, { id.veltrix.app.input.MouseSettings() })
             var time = SystemClock.uptimeMillis()
             repeat(2) {
                 for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
@@ -320,6 +347,39 @@ class EndToEndTest {
         SystemClock.sleep(1500)
         screenshot("keyboard-landscape")
         main { keyboard.finish() }
+        val combo = control("bt", "combo")
+        SystemClock.sleep(1500)
+        screenshot("combo-landscape")
+        main { combo.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
+        SystemClock.sleep(1500)
+        screenshot("combo-portrait")
+        main { combo.finish() }
+    }
+
+    /** The pad is 3:4 on every surface that has one, in both orientations. */
+    @Test fun trackpadKeepsThreeByFour() {
+        // The Wi-Fi surface closes without a session; the session test checks it while connected.
+        for (transport in listOf("bt", "usb")) for (tab in listOf("mouse", "combo")) assertPadRatio(transport, tab)
+    }
+
+    private fun assertPadRatio(transport: String, tab: String) {
+        val activity = control(transport, tab)
+        val root = activity.findViewById<ViewGroup>(android.R.id.content)
+        for ((orientation, landscape) in listOf(
+            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE to true, ActivityInfo.SCREEN_ORIENTATION_PORTRAIT to false,
+        )) {
+            main { activity.requestedOrientation = orientation }
+            fun pad() = views(root).firstOrNull { it is id.veltrix.app.ui.TrackpadView }
+            await("$transport $tab rotation") { (root.width > root.height) == landscape && (pad()?.width ?: 0) > 0 }
+            SystemClock.sleep(500)
+            main {
+                val v = pad()!!
+                assertEquals("$transport $tab ratio ${v.width}x${v.height}", v.width * 4, v.height * 3)
+                val dp = v.width / app.resources.displayMetrics.density
+                assertTrue("$transport $tab pad is usable, ${dp}dp wide", dp >= 90)
+            }
+        }
+        main { activity.finish() }
     }
 
     /** Direct Touch on the controller: finger positions on the preview become target coordinates. */
@@ -378,7 +438,12 @@ class EndToEndTest {
     }
 
     @Test fun keyboardFitsLandscapeAndPortrait() {
-        val activity = control("bt", "keyboard")
+        keyboardFits("keyboard", 24f, 28f)
+        keyboardFits("combo", 22f, 26f)
+    }
+
+    private fun keyboardFits(tab: String, minWidth: Float, minHeight: Float) {
+        val activity = control("bt", tab)
         val density = app.resources.displayMetrics.density
         for ((orientation, landscape) in listOf(
             ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE to true, ActivityInfo.SCREEN_ORIENTATION_PORTRAIT to false,
@@ -397,8 +462,8 @@ class EndToEndTest {
                     val at = IntArray(2).also { view.getLocationInWindow(it) }
                     assertTrue("$name on screen", at[0] >= 0 && at[0] + view.width <= activity.window.decorView.width)
                     assertTrue("$name on screen vertically", at[1] + view.height <= activity.window.decorView.height)
-                    assertTrue("$name width ${view.width / density}dp", view.width / density >= 24)
-                    assertTrue("$name height ${view.height / density}dp", view.height / density >= 28)
+                    assertTrue("$name width ${view.width / density}dp", view.width / density >= minWidth)
+                    assertTrue("$name height ${view.height / density}dp", view.height / density >= minHeight)
                 }
             }
         }

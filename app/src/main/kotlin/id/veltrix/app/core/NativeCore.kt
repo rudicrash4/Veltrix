@@ -8,8 +8,8 @@ object NativeCore {
     external fun hidDescriptor(): ByteArray
     /** 8 bytes: modifiers, reserved, up to 6 usages. */
     external fun keyboardReport(modifiers: Int, usages: IntArray): ByteArray
-    /** 4 bytes: buttons (1 left, 2 right, 4 middle), dx, dy, wheel; deltas clamped to -127..127. */
-    external fun mouseReport(buttons: Int, dx: Int, dy: Int, wheel: Int): ByteArray
+    /** 5 bytes: buttons (1 left, 2 right, 4 middle), dx, dy, wheel, pan; deltas clamped to -127..127. */
+    external fun mouseReport(buttons: Int, dx: Int, dy: Int, wheel: Int, pan: Int): ByteArray
     /** 2 bytes little-endian consumer usage, 0 = release. */
     external fun consumerReport(usage: Int): ByteArray
     /** US layout. One entry per code point: (modifiers shl 8) or usage, or -1 if not typeable. */

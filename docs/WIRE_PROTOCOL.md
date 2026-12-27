@@ -55,9 +55,9 @@ ERROR codes sent by the target: 1 accessibility off, 2 accessibility not running
 
 ## Pairing
 1. Controller sends HELLO with commit; target answers HELLO_ACK with serverNonce; controller sends PAIR_REVEAL; target verifies the commit.
-2. Both compute the 6-digit code `pairingCode(targetCertFp, controllerCertFp, serverNonce, clientNonce)` and show it. The target user compares and accepts (or rejects). When the controller has no pinned fingerprint (discovery or manual IP), its user must also confirm that the codes match before any input is sent.
+2. Both compute the 6-digit code `pairingCode(targetCertFp, controllerCertFp, serverNonce, clientNonce)` and show it. Only the target user accepts or rejects (0.4.0); comparing the code is optional and the controller confirms nothing.
 3. QR (`veltrix://pair?h=<ip>&p=<port>&fp=<hex target fp>&t=<one-time token>&n=<name>`): controller pins fp; target checks token (single use, 2 min expiry). Target user still approves.
-4. A remembered controller still needs an approval tap; a remembered target is pinned by fingerprint on the controller.
+4. A remembered controller still needs an approval tap unless the target user turned on automatic accept for it; a remembered target is pinned by fingerprint on the controller.
 Limits: one pairing/session at a time, pairing timeout 60 s, 5 failed attempts per source per minute.
 HEARTBEAT every 3 s; peer considered lost after 20 s of silence.
 

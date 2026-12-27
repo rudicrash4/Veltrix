@@ -128,6 +128,8 @@ object UsbHid : HidLink("veltrix-usb") {
 
     override val linked get() = connection != null
 
+    override val spacingMs = 11L // a wired link keeps up
+
     override fun deliver(id: Int, body: ByteArray): Boolean {
         val c = connection ?: return false
         return send(c, Aoa.event(id, body))

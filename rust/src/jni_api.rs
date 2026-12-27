@@ -87,8 +87,8 @@ export!(Java_id_veltrix_app_core_NativeCore_keyboardReport, env, null_mut(), (mo
     out(env, &hid::keyboard(modifiers as u8, &keys))
 });
 
-export!(Java_id_veltrix_app_core_NativeCore_mouseReport, env, null_mut(), (buttons: jint, dx: jint, dy: jint, wheel: jint) -> jbyteArray {
-    out(env, &hid::mouse(buttons as u8, dx, dy, wheel))
+export!(Java_id_veltrix_app_core_NativeCore_mouseReport, env, null_mut(), (buttons: jint, dx: jint, dy: jint, wheel: jint, pan: jint) -> jbyteArray {
+    out(env, &hid::mouse(buttons as u8, dx, dy, wheel, pan))
 });
 
 export!(Java_id_veltrix_app_core_NativeCore_consumerReport, env, null_mut(), (usage: jint) -> jbyteArray {
