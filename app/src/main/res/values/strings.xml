@@ -66,9 +66,6 @@
     <string name="saved_devices">Saved devices (long press to forget)</string>
     <string name="forget_device">Forget %1$s?</string>
     <string name="history">History</string>
-    <string name="compare_code">Check that %1$s shows the same code, then confirm here and accept there.</string>
-    <string name="waiting_approval">Waiting for %1$s to accept. The codes should match.</string>
-    <string name="codes_match">Codes match</string>
     <string name="screen_control">Screen control</string>
     <string name="files">Files</string>
     <string name="fail_unreachable">Cannot reach the device. Check the Wi-Fi network and address.</string>
@@ -111,7 +108,6 @@
     <string name="target_on">Target Mode is ON</string>
     <string name="target_off">Target Mode is off</string>
     <string name="enable_target">Enable Target Mode</string>
-    <string name="pair_request">%1$s wants to control this phone. It can use only what you allow below. Accept only if the code matches on both phones.\nID %2$s</string>
     <string name="controlled_by">Controlled by %1$s</string>
     <string name="screen_shared">Your screen is being shared</string>
     <string name="permissions">Capabilities</string>
@@ -177,8 +173,27 @@
     <string name="keyboard_sub">Full PC layout, portrait or landscape.</string>
     <string name="shortcuts_sub">Shortcuts, media and navigation.</string>
     <string name="wifi_keyboard_note">Dimmed keys need the Veltrix keyboard to be active on the other phone.</string>
-    <string name="not_connected">Not connected. Go back and connect first.</string>
     <string name="remote_needs_ime">That key needs the Veltrix keyboard and a text field on the other phone.</string>
     <string name="a11y_report">Copy accessibility report</string>
     <string name="restricted_help">If Android shows \"Restricted setting\" when you enable Veltrix: 1) press OK on that message, 2) open App info, 3) tap the ⋮ menu and choose Allow restricted settings (it appears only after step 1), 4) enable Veltrix again.\nSome phones, including some OPPO models, show no such option. Veltrix cannot and will not get around that. The other phone can still control this one with a Bluetooth or USB mouse and keyboard, which needs no Accessibility, and screen viewing over Wi-Fi still works.</string>
+    <string name="acceleration">Pointer acceleration</string>
+    <string name="pointer_speed">Pointer speed (fast swipes)</string>
+    <string name="scroll_sensitivity">Scroll sensitivity</string>
+    <string name="side_scroll_sensitivity">Horizontal scroll sensitivity</string>
+    <string name="report_rate">Bluetooth report rate: %1$d per second</string>
+    <string name="report_rate_help">If the pointer stutters or jumps, lower this. If it feels slow to follow, raise it.</string>
+    <string name="mouse_settings">Mouse settings</string>
+    <string name="reset_default">Reset to default</string>
+    <string name="combo">Combo</string>
+    <string name="combo_sub">Keyboard and trackpad together.</string>
+    <string name="real_mouse_bt">Use the real mouse (Bluetooth)</string>
+    <string name="real_mouse_usb">Use the real mouse (USB)</string>
+    <string name="touch_emulation_note">Over Wi-Fi the other phone receives touches, not mouse events. For web apps that need a mouse, connect Bluetooth or USB too.</string>
+    <string name="tap_to_reconnect">Not connected. Tap here to reconnect.</string>
+    <string name="waiting_approval">Waiting for %1$s to accept.</string>
+    <string name="optional_code">Security code %1$s. No need to type it; compare it with the other phone if you want to be sure nobody is in between.</string>
+    <string name="identity_changed">Warning: a saved phone with this name used a different key. Compare the code before going on.</string>
+    <string name="pair_request">%1$s wants to control this phone. It can use only what you allow below.\nID %2$s</string>
+    <string name="auto_accept">Accept automatically without asking</string>
+    <string name="not_connected">Not connected. Go back and connect first.</string>
 </resources>

@@ -118,9 +118,9 @@ class DevicesActivity : BaseActivity(), ControllerListener {
                 status.button(android.R.string.cancel.let { getString(it) }) { client.disconnect() }
             }
             is LinkState.AwaitingApproval -> {
-                status.label(state.code, 36f)
-                status.label(getString(if (state.needsConfirm) R.string.compare_code else R.string.waiting_approval, state.name))
-                if (state.needsConfirm) status.button(R.string.codes_match) { client.confirmCode() }
+                status.label(getString(R.string.waiting_approval, state.name), 18f)
+                if (state.changedIdentity) status.label(getString(R.string.identity_changed), 15f)
+                status.label(getString(R.string.optional_code, state.code), 13f)
                 status.button(getString(android.R.string.cancel)) { client.disconnect() }
             }
             is LinkState.Reconnecting -> {

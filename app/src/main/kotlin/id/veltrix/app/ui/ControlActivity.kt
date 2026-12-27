@@ -55,10 +55,32 @@ class ControlActivity : BaseActivity(), ControllerListener {
     private var capabilities = -1
     private var keys: KeyState? = null
     private val modifierViews = ArrayList<Pair<View, Int>>()
+    internal var mouse = id.veltrix.app.input.MouseSettings()
+        private set
+
+    /** The pointer link: a modifier held or latched on the keyboard applies to clicks and scrolls. */
+    private val pointer by lazy {
+        object : ControlLink by link {
+            override fun button(mask: Int, down: Boolean) {
+                if (down) keys?.attach()
+                link.button(mask, down)
+                if (!down) { keys?.detach(); showLatched() }
+            }
+            override fun click(mask: Int) {
+                keys?.attach()
+                link.click(mask)
+                keys?.detach(); showLatched()
+            }
+            override fun scroll(steps: Int) { keys?.attach(); link.scroll(steps) }
+            override fun pan(steps: Int) { keys?.attach(); link.pan(steps) }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         tab = savedInstanceState?.getString(TAB) ?: intent.getStringExtra(TAB) ?: "mouse"
+        apply(id.veltrix.app.input.MouseSettings.load(Prefs.of(this), transport))
+        if (savedInstanceState == null && tab == "combo") requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE
         build()
     }
 
@@ -70,13 +92,22 @@ class ControlActivity : BaseActivity(), ControllerListener {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         keys?.clear()
+        link.releaseAll()
         build()
+    }
+
+    private fun apply(settings: id.veltrix.app.input.MouseSettings) {
+        mouse = settings
+        if (transport == "bt") Hid.reportRate = settings.reportRate
     }
 
     private fun show(next: String) {
         if (next == tab) return
         keys?.clear()
         link.releaseAll()
+        // Combo is meant for landscape; the rotate button still switches it.
+        if (next == "combo") requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE
+        else if (tab == "combo") requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         tab = next
         build()
     }
@@ -97,15 +128,20 @@ class ControlActivity : BaseActivity(), ControllerListener {
         }
         add(R.drawable.ic_mouse, R.string.mouse, tab == "mouse") { show("mouse") }
         add(R.drawable.ic_keyboard, R.string.keyboard, tab == "keyboard") { show("keyboard") }
+        add(R.drawable.ic_combo, R.string.combo, tab == "combo") { show("combo") }
         add(R.drawable.ic_bolt, R.string.shortcuts, tab == "shortcuts") { show("shortcuts") }
         if (transport == "wifi") {
             add(R.drawable.ic_screen, R.string.screen_control) { startActivity(Intent(this, ScreenActivity::class.java)); finish() }
         }
-        if (tab == "keyboard") add(R.drawable.ic_rotate, R.string.rotate) {
+        if (tab == "keyboard" || tab == "combo") add(R.drawable.ic_rotate, R.string.rotate) {
             requestedOrientation = if (landscape) ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
             else ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE
         }
         add(R.drawable.ic_power, R.string.disconnect) { disconnect() }
+        // Always in the top corner while there is a pointer to tune.
+        if (tab == "mouse" || tab == "combo") add(R.drawable.ic_settings, R.string.mouse_settings) {
+            mouseSettingsDialog(transport, mouse, ::apply)
+        }
         root.addView(header, MATCH, WRAP)
         status = TextView(this).apply {
             textSize = 12f
@@ -115,7 +151,8 @@ class ControlActivity : BaseActivity(), ControllerListener {
         }
         root.addView(status, MATCH, WRAP)
         val content = when (tab) {
-            "keyboard" -> keyboard(landscape)
+            "keyboard" -> keyboard(landscape, false)
+            "combo" -> combo(landscape)
             "shortcuts" -> shortcuts()
             else -> mouse()
         }
@@ -143,27 +180,53 @@ class ControlActivity : BaseActivity(), ControllerListener {
 
     // --- mouse --------------------------------------------------------------------------------
 
+    private fun buttons() = if (transport == "wifi") listOf(R.string.click_left to 1, R.string.long_press to 2)
+    else listOf(R.string.click_left to 1, R.string.click_middle to 4, R.string.click_right to 2)
+
+    private fun trackpad(maxShare: Float = 1f) = TrackpadFrame(this, pointer, buttons(), { mouse }, maxShare)
+
     private fun mouse(): View {
-        val buttons = if (transport == "wifi") listOf(R.string.click_left to 1, R.string.long_press to 2)
-        else listOf(R.string.click_left to 1, R.string.click_middle to 4, R.string.click_right to 2)
-        val panel = trackpadPanel(link, buttons)
-        if (transport != "wifi") return panel
+        if (transport != "wifi") return trackpad()
         val column = column()
-        column.addView(panel, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        column.addView(trackpad(), LinearLayout.LayoutParams(MATCH, 0, 1f))
         column.addView(column().apply {
             setPadding(dp(7), 0, dp(7), dp(6))
+            // Over Wi-Fi the target only receives touches; a connected HID link gives real mouse events.
+            if (Hid.state == HidState.CONNECTED) button(R.string.real_mouse_bt, R.drawable.ic_bluetooth) { useReal("bt") }
+            else if (UsbHid.state == UsbState.CONNECTED) button(R.string.real_mouse_usb, R.drawable.ic_usb) { useReal("usb") }
+            else label(getString(R.string.touch_emulation_note), 12f)
             grid(3, listOf(R.string.nav_back to R.drawable.ic_back, R.string.nav_home to R.drawable.ic_home, R.string.recents to R.drawable.ic_recents)
                 .mapIndexed { i, (text, icon) -> Triple(getString(text), icon) { client.nav(i + 1) } })
         }, MATCH, WRAP)
         return column
     }
 
+    private fun useReal(other: String) {
+        startActivity(intent(this, other, tab))
+        finish()
+    }
+
     // --- keyboard -----------------------------------------------------------------------------
 
-    private fun keyboard(landscape: Boolean): View {
+    /** Keyboard on the left and the pad on the right; in portrait the pad sits above the keys. */
+    private fun combo(landscape: Boolean): View {
+        val keys = keyboard(landscape, true)
+        val both = LinearLayout(this)
+        if (landscape) {
+            both.addView(keys, LinearLayout.LayoutParams(0, MATCH, 1f))
+            both.addView(trackpad(maxShare = 0.38f), LinearLayout.LayoutParams(WRAP, MATCH))
+        } else {
+            both.orientation = LinearLayout.VERTICAL
+            both.addView(trackpad(), LinearLayout.LayoutParams(MATCH, 0, 9f))
+            both.addView(keys, LinearLayout.LayoutParams(MATCH, 0, 11f))
+        }
+        return both
+    }
+
+    private fun keyboard(landscape: Boolean, combined: Boolean): View {
         keys = KeyState(link::consumer, link::keys)
         val root = column().apply { setPadding(dp(4), dp(2), dp(4), dp(4)) }
-        if (!landscape) {
+        if (!landscape && !combined) {
             root.label(getString(if (transport == "wifi") R.string.wifi_keyboard_note else R.string.layout_note), 12f)
             root.addView(phoneInput(), MATCH, WRAP)
         }
@@ -171,8 +234,9 @@ class ControlActivity : BaseActivity(), ControllerListener {
         for (row in if (landscape) PcLayout.landscape else PcLayout.portrait) {
             val line = LinearLayout(this).apply { isBaselineAligned = false }
             for (key in row) {
-                line.addView(keyView(key, landscape), LinearLayout.LayoutParams(0, MATCH, key.weight).apply {
-                    setMargins(dp(2), dp(2), dp(2), dp(2))
+                val gap = dp(if (combined) 1 else 2)
+                line.addView(keyView(key, landscape && !combined), LinearLayout.LayoutParams(0, MATCH, key.weight).apply {
+                    setMargins(gap, gap, gap, gap)
                 })
             }
             rows.addView(line, LinearLayout.LayoutParams(MATCH, 0, 1f))
@@ -342,9 +406,19 @@ class ControlActivity : BaseActivity(), ControllerListener {
 
     private fun checkConnection() {
         when (transport) {
-            "bt" -> say(if (Hid.state == HidState.CONNECTED) null else getString(R.string.not_connected))
+            "bt" -> {
+                say(if (Hid.state == HidState.CONNECTED) null else getString(R.string.tap_to_reconnect))
+                status?.setOnClickListener { reconnect() }
+            }
             "usb" -> say(if (UsbHid.state == UsbState.CONNECTED) null else getString(R.string.not_connected))
         }
+    }
+
+    private fun reconnect() {
+        if (Hid.state == HidState.CONNECTED || !Hid.hasPermission(this)) return
+        Hid.start(this)
+        val last = Hid.lastAddress(this)
+        Hid.bonded(this).firstOrNull { it.address == last }?.let(Hid::connect)
     }
 
     override fun onStart() {
@@ -418,5 +492,6 @@ fun android.widget.LinearLayout.controlTiles(transport: String) {
     val c = context
     tile(R.drawable.ic_mouse, R.string.mouse, R.string.mouse_sub) { c.startActivity(ControlActivity.intent(c, transport, "mouse")) }
     tile(R.drawable.ic_keyboard, R.string.keyboard, R.string.keyboard_sub) { c.startActivity(ControlActivity.intent(c, transport, "keyboard")) }
+    tile(R.drawable.ic_combo, R.string.combo, R.string.combo_sub) { c.startActivity(ControlActivity.intent(c, transport, "combo")) }
     tile(R.drawable.ic_bolt, R.string.shortcuts, R.string.shortcuts_sub) { c.startActivity(ControlActivity.intent(c, transport, "shortcuts")) }
 }

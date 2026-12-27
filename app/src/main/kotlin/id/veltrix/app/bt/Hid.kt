@@ -50,6 +50,7 @@ object Hid : HidLink("veltrix-hid") {
     fun start(context: Context) {
         val c = context.applicationContext
         app = c
+        reportRate = id.veltrix.app.input.MouseSettings.load(c.getSharedPreferences("veltrix", Context.MODE_PRIVATE), "bt").reportRate
         val a = adapter(c)
         when {
             a == null -> return set(HidState.UNSUPPORTED)
@@ -79,9 +80,10 @@ object Hid : HidLink("veltrix-hid") {
             "Veltrix", "Veltrix keyboard and mouse", "Veltrix",
             BluetoothHidDevice.SUBCLASS1_COMBO, NativeCore.hidDescriptor(),
         )
-        // Ask for a short polling latency; some stacks refuse QoS, then register without it.
-        val qos = BluetoothHidDeviceAppQosSettings(BluetoothHidDeviceAppQosSettings.SERVICE_BEST_EFFORT,
-            800, 9, 0, 11250, BluetoothHidDeviceAppQosSettings.MAX)
+        // Ask for low latency with room for several reports and no peak limit: a tight token bucket
+        // makes some controllers hold reports back. Stacks that refuse QoS register without it.
+        val qos = BluetoothHidDeviceAppQosSettings(BluetoothHidDeviceAppQosSettings.SERVICE_GUARANTEED,
+            4000, 64, 0, 5000, BluetoothHidDeviceAppQosSettings.MAX)
         val executor = java.util.concurrent.Executor { main.post(it) }
         if (!p.registerApp(sdp, null, qos, executor, callback) && !p.registerApp(sdp, null, null, executor, callback)) set(HidState.UNSUPPORTED)
         else if (!registered) set(HidState.STARTING)
@@ -116,7 +118,7 @@ object Hid : HidLink("veltrix-hid") {
         }
 
         override fun onGetReport(device: BluetoothDevice, type: Byte, id: Byte, bufferSize: Int) {
-            val size = when (id.toInt()) { KEYBOARD -> 8; MOUSE -> 4; else -> 2 }
+            val size = when (id.toInt()) { KEYBOARD -> 8; MOUSE -> 5; else -> 2 }
             proxy?.replyReport(device, type, id, ByteArray(size))
         }
 
@@ -143,6 +145,10 @@ object Hid : HidLink("veltrix-hid") {
     }
 
     override val linked get() = state == HidState.CONNECTED
+
+    /** Reports per second. Extra reports wait in the radio and then arrive in a burst. */
+    @Volatile var reportRate = 60
+    override val spacingMs get() = 1000L / reportRate.coerceIn(30, 90)
 
     override fun deliver(id: Int, body: ByteArray): Boolean {
         val h = host ?: return false

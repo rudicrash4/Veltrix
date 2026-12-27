@@ -21,7 +21,12 @@ abstract class HidLink(name: String) : ControlLink {
     /** Sender thread. False if the report could not be handed to the transport. */
     protected abstract fun deliver(id: Int, body: ByteArray): Boolean
 
+    /** Minimum time between two reports. */
+    protected abstract val spacingMs: Long
+
     private val sender = Thread({
+        android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY)
+        var attempts = 0
         while (true) {
             val report = synchronized(signal) {
                 var next = queue.take()
@@ -29,18 +34,29 @@ abstract class HidLink(name: String) : ControlLink {
                 next
             }
             val ok = runCatching { deliver(report.id, report.body) }.getOrDefault(false)
-            if (ok) sent++ else if (linked) {
+            if (ok) {
+                sent++
+                attempts = 0
+            } else if (linked) {
+                // A dropped release leaves a button held on the host: send it again.
+                if (++attempts <= MAX_ATTEMPTS) queue.retry(report)
+                else attempts = 0
                 failed++
                 if (failed % 50 == 1) AppLog.add("HID report not sent (total $failed)")
             }
-            Thread.sleep(if (report.id == MOUSE_REPORT) MOUSE_SPACING_MS else KEY_SPACING_MS)
+            Thread.sleep(spacingMs)
         }
-    }, name).apply { isDaemon = true; start() }
+    }, name).apply { isDaemon = true }
 
-    private fun wake() = synchronized(signal) { signal.notifyAll() }
+    // Started by the first report, after the subclass is fully constructed.
+    private fun wake() = synchronized(signal) {
+        if (sender.state == Thread.State.NEW) sender.start()
+        signal.notifyAll()
+    }
 
     override fun move(dx: Int, dy: Int) { queue.move(dx, dy, 0); wake() }
     override fun scroll(steps: Int) { queue.move(0, 0, steps); wake() }
+    override fun pan(steps: Int) { queue.move(0, 0, 0, steps); wake() }
     override fun button(mask: Int, down: Boolean) { queue.button(mask, down); wake() }
 
     override fun keys(modifiers: Int, usages: IntArray) {
@@ -65,13 +81,12 @@ abstract class HidLink(name: String) : ControlLink {
         queue.clear()
         if (!linked) return
         queue.add(KEYBOARD_REPORT, NativeCore.keyboardReport(0, IntArray(0)))
-        queue.add(MOUSE_REPORT, NativeCore.mouseReport(0, 0, 0, 0))
+        queue.add(MOUSE_REPORT, NativeCore.mouseReport(0, 0, 0, 0, 0))
         queue.add(CONSUMER_REPORT, NativeCore.consumerReport(0))
         wake()
     }
 
     private companion object {
-        const val MOUSE_SPACING_MS = 11L
-        const val KEY_SPACING_MS = 6L // hosts drop key edges sent back to back
+        const val MAX_ATTEMPTS = 60
     }
 }

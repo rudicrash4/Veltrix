@@ -67,6 +67,11 @@ class BluetoothActivity : BaseActivity() {
         super.onStop()
     }
 
+    override fun onDestroy() {
+        scanner.stop(closing = true)
+        super.onDestroy()
+    }
+
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         Hid.start(this)
         if (requestCode == 2 && Scanner.hasPermission(this)) scan()
@@ -110,7 +115,8 @@ class BluetoothActivity : BaseActivity() {
 
     private fun ready() {
         val last = Hid.lastAddress(this)
-        val bonded = Hid.bonded(this).sortedBy { it.address != last }
+        // Last used first, then whatever looks like a computer or phone, headphones last.
+        val bonded = Hid.bonded(this).sortedWith(compareBy({ it.address != last }, { hostKind(it.bluetoothClass?.majorDeviceClass) }))
         // The easy path: come back to the last host without touching anything.
         if (!reconnected) {
             reconnected = true

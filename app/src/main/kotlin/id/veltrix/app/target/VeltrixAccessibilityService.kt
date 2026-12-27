@@ -182,8 +182,11 @@ class VeltrixAccessibilityService : AccessibilityService() {
             4 -> startDrag()
             5 -> endDrag()
             6 -> {
-                val to = (y + b * unit).coerceIn(0f, s.y - 1f)
-                if (to != y && queue.size < 2) enqueue(listOf(one(stroke(Path().apply { moveTo(x, y); lineTo(x, to) }, 0, 100))))
+                val toX = (x + a * unit).coerceIn(0f, s.x - 1f)
+                val toY = (y + b * unit).coerceIn(0f, s.y - 1f)
+                if ((toX != x || toY != y) && queue.size < 2) {
+                    enqueue(listOf(one(stroke(Path().apply { moveTo(x, y); lineTo(toX, toY) }, 0, 100))))
+                }
             }
         }
     }

@@ -18,12 +18,12 @@ class Store(context: Context, private val role: String) {
     private fun put(key: String, items: List<JSONObject>) = prefs.edit().putString(key, JSONArray(items).toString()).apply()
 
     fun devices(): List<SavedDevice> = array("devices").map {
-        SavedDevice(it.getString("fp"), it.getString("name"), it.getString("host"), it.getInt("port"), it.getLong("seen"))
+        SavedDevice(it.getString("fp"), it.getString("name"), it.getString("host"), it.getInt("port"), it.getLong("seen"), it.optBoolean("auto"))
     }
 
     @Synchronized
     fun save(d: SavedDevice) = put("devices", array("devices").filter { it.getString("fp") != d.fingerprint } +
-        JSONObject().put("fp", d.fingerprint).put("name", d.name).put("host", d.host).put("port", d.port).put("seen", d.lastSeen))
+        JSONObject().put("fp", d.fingerprint).put("name", d.name).put("host", d.host).put("port", d.port).put("seen", d.lastSeen).put("auto", d.autoAccept))
 
     @Synchronized
     fun forget(fingerprint: String) = put("devices", array("devices").filter { it.getString("fp") != fingerprint })

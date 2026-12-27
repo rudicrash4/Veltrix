@@ -7,6 +7,8 @@ interface ControlLink {
     fun click(mask: Int) { button(mask, true); button(mask, false) }
     /** Positive scrolls up, like a mouse wheel. */
     fun scroll(steps: Int)
+    /** Horizontal wheel, positive to the right. */
+    fun pan(steps: Int) {}
     /** Full keyboard state: held modifiers and up to six pressed HID usages. */
     fun keys(modifiers: Int, usages: IntArray)
     /** One key press and release. */

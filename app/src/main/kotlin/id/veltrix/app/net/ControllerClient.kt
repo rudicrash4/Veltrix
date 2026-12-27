@@ -41,7 +41,6 @@ class ControllerClient private constructor(private val context: Context) : Contr
         var sessionId = ByteArray(0)
         var name = peer.name
         var accepted = false
-        var confirmed = false
         var capabilities = 0
     }
 
@@ -144,9 +143,10 @@ class ControllerClient private constructor(private val context: Context) : Contr
                 main.post {
                     if (session !== s) return@post
                     s.name = name
-                    // QR and saved devices are already pinned by fingerprint.
-                    s.confirmed = s.peer.fingerprint != null
-                    if (s.resume == null) set(LinkState.AwaitingApproval(name, code, !s.confirmed))
+                    // Only the target user approves; the code is there for whoever wants to compare.
+                    val changed = s.peer.fingerprint == null &&
+                        store.devices().any { it.name == name && it.fingerprint != s.fingerprint }
+                    if (s.resume == null) set(LinkState.AwaitingApproval(name, code, changed))
                 }
             } else main.post { if (session === s) onControl(s, type, data) }
         }, { main.post { fail(s, FailReason.LOST) } })
@@ -162,20 +162,12 @@ class ControllerClient private constructor(private val context: Context) : Contr
         main.postDelayed({ if (session === s && state !is LinkState.Connected) fail(s, FailReason.TIMEOUT) }, if (s.resume != null) 8_000 else 65_000)
     }
 
-    override fun confirmCode() {
-        val s = session ?: return
-        s.confirmed = true
-        val current = state
-        if (s.accepted) connected(s)
-        else if (current is LinkState.AwaitingApproval) set(current.copy(needsConfirm = false))
-    }
-
     private fun onControl(s: Session, type: Int, data: ByteBuffer) {
         if (type == Msg.PAIR_ACCEPT && !s.accepted) {
             s.sessionId = data.bytes(16)
             s.capabilities = data.int
             s.accepted = true
-            if (s.confirmed) connected(s)
+            connected(s)
         } else if (type == Msg.PAIR_REJECT) {
             val reason = when (data.get().toInt()) {
                 2 -> FailReason.TIMEOUT; 3 -> FailReason.BUSY; 4 -> FailReason.VERSION
@@ -391,6 +383,8 @@ class ControllerClient private constructor(private val context: Context) : Contr
     override fun pointerClick() = pointer(2)
     override fun pointerLongPress() = pointer(3)
     override fun pointerScroll(steps: Int) = pointer(6, 0f, steps * 0.05f)
+    // Positive pans right, which is a finger dragging the content to the left.
+    override fun pointerPan(steps: Int) = pointer(6, -steps * 0.05f, 0f)
     override fun pointerHide() = pointer(7)
 
     override fun keyEvent(usage: Int, modifiers: Int) {

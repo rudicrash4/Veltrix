@@ -37,8 +37,8 @@ class TargetActivity : BaseActivity() {
         val c = screen(R.string.target_mode)
         c.label(getString(if (s.enabled) R.string.target_on else R.string.target_off), 18f)
         s.pending?.let { p ->
-            c.label(p.code, 36f)
-            c.label(getString(R.string.pair_request, p.name, p.fingerprint.take(16)))
+            c.label(getString(R.string.pair_request, p.name, p.fingerprint.take(16)), 17f)
+            c.label(getString(R.string.optional_code, p.code), 13f)
             val remember = CheckBox(this).apply { setText(R.string.remember_device); isChecked = p.remembered; minHeight = dp(48) }
             c.addView(remember)
             c.grid(2, listOf(
@@ -80,7 +80,17 @@ class TargetActivity : BaseActivity() {
         }
         val trusted = target.trustedControllers()
         if (trusted.isNotEmpty()) c.label(getString(R.string.saved_devices), 18f)
-        trusted.forEach { d -> c.button(getString(R.string.revoke, d.name)) { target.revoke(d.fingerprint) } }
+        trusted.forEach { d ->
+            val card = c.card()
+            card.label("${d.name}  ${d.fingerprint.take(16)}")
+            card.addView(CheckBox(this).apply {
+                setText(R.string.auto_accept)
+                isChecked = d.autoAccept
+                minHeight = dp(48)
+                setOnCheckedChangeListener { _, on -> target.setAutoAccept(d.fingerprint, on) }
+            })
+            card.button(getString(R.string.revoke, d.name)) { target.revoke(d.fingerprint) }
+        }
     }
 
     private fun accessibility(c: android.widget.LinearLayout) {
