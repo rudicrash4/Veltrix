@@ -207,6 +207,7 @@ class ControlActivity : BaseActivity(), ControllerListener {
             minWidth = 0; minimumWidth = 0; minHeight = 0; minimumHeight = 0
         }
         view.background = glassButton(8)
+        view.tag = key
         if (key.modifier != 0) modifierViews.add(view to key.modifier)
         else if (transport == "wifi" && !wifi.supports(key.usage)) {
             view.isEnabled = false

@@ -159,6 +159,26 @@ class EndToEndTest {
         main { client.tap(0.4f, 0.4f) }
         await("tap after resume") { probe.count(MotionEvent.ACTION_UP) == 1 }
 
+        // --- a live finger: down, moves and up arrive as one continuous gesture
+        probe.events.clear()
+        main { client.touch(1, 0.3f, 0.6f) }
+        await("live touch down") { probe.count(MotionEvent.ACTION_DOWN) == 1 }
+        repeat(5) { i -> main { client.touch(2, 0.35f + i * 0.08f, 0.6f) }; SystemClock.sleep(80) }
+        assertEquals("finger stays down", 0, main { probe.count(MotionEvent.ACTION_UP) })
+        main { client.touch(3, 0.75f, 0.6f) }
+        await("live touch up") { probe.count(MotionEvent.ACTION_UP) == 1 }
+        assertTrue("live touch moves", probe.count(MotionEvent.ACTION_MOVE) > 0)
+
+        // --- text and an editing key without the Veltrix keyboard
+        val field = main {
+            android.widget.EditText(activity).also { activity.setContentView(it); it.requestFocus() }
+        }
+        SystemClock.sleep(1000)
+        main { client.text("abc") }
+        await("typed text") { field.text.toString() == "abc" }
+        main { client.keyEvent(0x2A, 0) }
+        await("backspace key") { field.text.toString() == "ab" }
+
         // --- screen mirroring delivers decoded frames
         val texture = SurfaceTexture(false).apply { setDefaultBufferSize(480, 960) }
         val surface = Surface(texture)
@@ -174,6 +194,7 @@ class EndToEndTest {
         await("stream active", 30) { stream == StreamState.ACTIVE && video.first > 0 }
         await("decoded frame", 30) { frames > 0 }
         assertTrue("portrait picture", video.first < video.second)
+        await("video acknowledgements") { (target as TargetController).videoRoundTripForTest() > 0 }
         main { client.stopStream(); client.removeListener(listener) }
 
         // --- file transfer with checksum
@@ -214,12 +235,25 @@ class EndToEndTest {
     }
 
     @Test fun everyScreenOpensInBothOrientations() {
-        for (name in listOf("Main", "Bluetooth", "Devices", "Target", "Settings", "Diagnostics", "Shortcuts", "Touchpad", "Keyboard", "Files")) {
+        for (name in listOf("Main", "Bluetooth", "Usb", "Devices", "Target", "Settings", "Diagnostics", "Files")) {
             val activity = launch("id.veltrix.app.ui.${name}Activity")
             instrumentation.waitForIdleSync()
             main { activity.finish() }
         }
+        for (transport in listOf("bt", "usb", "wifi")) for (tab in listOf("mouse", "keyboard", "shortcuts")) {
+            val activity = control(transport, tab)
+            instrumentation.waitForIdleSync()
+            main { activity.finish() }
+        }
     }
+
+    private fun control(transport: String, tab: String) = launch("id.veltrix.app.ui.ControlActivity") {
+        putExtra("transport", transport)
+        putExtra("tab", tab)
+    }
+
+    private fun views(view: View): List<View> =
+        listOf(view) + if (view is ViewGroup) (0 until view.childCount).flatMap { views(view.getChildAt(it)) } else emptyList()
 
     private fun texts(view: View): List<String> = when (view) {
         is android.widget.TextView -> listOf(view.text.toString())
@@ -229,10 +263,14 @@ class EndToEndTest {
 
     @Test fun doubleTapOnTrackpadIsExactlyTwoClicks() {
         val log = ArrayList<String>()
-        val sink = object : id.veltrix.app.ui.PointerSink {
+        val sink = object : id.veltrix.app.input.ControlLink {
             override fun move(dx: Int, dy: Int) {}
             override fun button(mask: Int, down: Boolean) { log.add("$mask$down") }
             override fun scroll(steps: Int) {}
+            override fun keys(modifiers: Int, usages: IntArray) {}
+            override fun type(text: String) = 0
+            override fun consumer(usage: Int) {}
+            override fun releaseAll() {}
         }
         val activity = launch("id.veltrix.app.ui.MainActivity")
         main {
@@ -265,10 +303,17 @@ class EndToEndTest {
     }
 
     @Test fun screenshots() {
-        val pad = launch("id.veltrix.app.ui.TouchpadActivity")
-        screenshot("touchpad")
-        main { pad.finish() }
-        val keyboard = launch("id.veltrix.app.ui.KeyboardActivity")
+        for (name in listOf("Main", "Bluetooth", "Usb")) {
+            val activity = launch("id.veltrix.app.ui.${name}Activity") { addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK) }
+            screenshot(name.lowercase())
+            main { activity.finish() }
+        }
+        for (tab in listOf("mouse", "shortcuts")) {
+            val activity = control("bt", tab)
+            screenshot(tab)
+            main { activity.finish() }
+        }
+        val keyboard = control("bt", "keyboard")
         screenshot("keyboard-portrait")
         main { keyboard.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
         SystemClock.sleep(1500)
@@ -309,24 +354,27 @@ class EndToEndTest {
     }
 
     @Test fun keyboardFitsLandscapeAndPortrait() {
-        val activity = launch("id.veltrix.app.ui.KeyboardActivity")
+        val activity = control("bt", "keyboard")
         val density = app.resources.displayMetrics.density
         for ((orientation, landscape) in listOf(
             ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE to true, ActivityInfo.SCREEN_ORIENTATION_PORTRAIT to false,
         )) {
             main { activity.requestedOrientation = orientation }
             val root = activity.findViewById<ViewGroup>(android.R.id.content)
-            await("rotation") { (root.width > root.height) == landscape && buttons(root).any { it.text == "Esc" && it.width > 0 } }
+            // Keys carry their definition as the tag; some show an icon instead of text.
+            fun keys() = views(root).filter { it.tag is id.veltrix.app.ui.Key }
+            await("rotation") { (root.width > root.height) == landscape && keys().any { it.width > 0 } }
             SystemClock.sleep(500)
             main {
-                val keys = buttons(root).filter { it.text.length <= 5 }
-                assertTrue("full key set, found ${keys.size}", keys.size > 70)
-                for (key in keys) {
-                    val at = IntArray(2).also { key.getLocationInWindow(it) }
-                    assertTrue("${key.text} on screen", at[0] >= 0 && at[0] + key.width <= activity.window.decorView.width)
-                    assertTrue("${key.text} on screen vertically", at[1] + key.height <= activity.window.decorView.height)
-                    assertTrue("${key.text} width ${key.width / density}dp", key.width / density >= 24)
-                    assertTrue("${key.text} height ${key.height / density}dp", key.height / density >= 28)
+                val found = keys()
+                assertTrue("full key set, found ${found.size}", found.size > 70)
+                for (view in found) {
+                    val name = (view.tag as id.veltrix.app.ui.Key).label
+                    val at = IntArray(2).also { view.getLocationInWindow(it) }
+                    assertTrue("$name on screen", at[0] >= 0 && at[0] + view.width <= activity.window.decorView.width)
+                    assertTrue("$name on screen vertically", at[1] + view.height <= activity.window.decorView.height)
+                    assertTrue("$name width ${view.width / density}dp", view.width / density >= 24)
+                    assertTrue("$name height ${view.height / density}dp", view.height / density >= 28)
                 }
             }
         }
