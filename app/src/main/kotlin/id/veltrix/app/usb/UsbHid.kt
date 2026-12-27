@@ -1,5 +1,6 @@
 package id.veltrix.app.usb
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -44,6 +45,9 @@ object UsbHid : HidLink("veltrix-usb") {
         if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
         else @Suppress("DEPRECATION") intent.getParcelableExtra(UsbManager.EXTRA_DEVICE)
 
+    // Below API 33 there is no "not exported" flag; a forged permission broadcast changes nothing
+    // because the USB manager is asked for the real grant.
+    @SuppressLint("UnspecifiedRegisterReceiverFlag")
     private fun watch(c: Context) {
         if (watching) return
         watching = true
