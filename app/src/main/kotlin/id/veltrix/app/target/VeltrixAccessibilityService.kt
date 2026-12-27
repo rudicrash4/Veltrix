@@ -346,6 +346,7 @@ class VeltrixAccessibilityService : AccessibilityService() {
     /** Fallback text editing when the Veltrix keyboard is not active. Password fields are left alone. */
     private fun edit(transform: (String, Int, Int) -> Pair<String, Int>) {
         val node = focused() ?: return
+        node.refresh() // the cached node can still hold the text and cursor from before the last edit
         if (!node.isEditable || node.isPassword) return
         val text = if (node.isShowingHintText) "" else node.text?.toString().orEmpty()
         val start = node.textSelectionStart.let { if (it in 0..text.length) it else text.length }

@@ -174,6 +174,7 @@ class EndToEndTest {
             android.widget.EditText(activity).also { activity.setContentView(it); it.requestFocus() }
         }
         SystemClock.sleep(1000)
+        diagnose = { "field='${field.text}' cursor=${field.selectionStart} focused=${field.isFocused}" }
         main { client.text("abc") }
         await("typed text") { field.text.toString() == "abc" }
         main { client.keyEvent(0x2A, 0) }

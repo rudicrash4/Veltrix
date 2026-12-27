@@ -15,6 +15,9 @@ abstract class HidLink(name: String) : ControlLink {
     var failed = 0
         private set
 
+    /** Whether a host is there to receive reports. */
+    protected abstract val linked: Boolean
+
     /** Sender thread. False if the report could not be handed to the transport. */
     protected abstract fun deliver(id: Int, body: ByteArray): Boolean
 
@@ -60,6 +63,7 @@ abstract class HidLink(name: String) : ControlLink {
 
     override fun releaseAll() {
         queue.clear()
+        if (!linked) return
         queue.add(KEYBOARD_REPORT, NativeCore.keyboardReport(0, IntArray(0)))
         queue.add(MOUSE_REPORT, NativeCore.mouseReport(0, 0, 0, 0))
         queue.add(CONSUMER_REPORT, NativeCore.consumerReport(0))

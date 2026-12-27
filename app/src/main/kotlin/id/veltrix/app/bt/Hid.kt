@@ -142,6 +142,8 @@ object Hid : HidLink("veltrix-hid") {
         main.postDelayed({ host?.let { proxy?.disconnect(it) } }, 60)
     }
 
+    override val linked get() = state == HidState.CONNECTED
+
     override fun deliver(id: Int, body: ByteArray): Boolean {
         val h = host ?: return false
         return proxy?.sendReport(h, id, body) == true

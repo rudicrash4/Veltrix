@@ -126,6 +126,8 @@ object UsbHid : HidLink("veltrix-usb") {
         return true
     }
 
+    override val linked get() = connection != null
+
     override fun deliver(id: Int, body: ByteArray): Boolean {
         val c = connection ?: return false
         return send(c, Aoa.event(id, body))
