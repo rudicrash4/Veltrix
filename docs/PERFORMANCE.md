@@ -71,3 +71,13 @@ Do not declare a performance target met until a repeatable test log records devi
 
 One sample each, so differences of this size in PSS may be noise. The app is **not** smaller than 0.2.0: the new features outweigh the
 size savings (dropped metadata and unused languages, Rust `opt-level = "z"`). CPU, latency and battery were not measured.
+
+## Measurements: 0.3.0 -> 0.4.0 (CI, release build, one sample each)
+| | 0.3.0 | 0.4.0 |
+|---|--:|--:|
+| APK bytes | 1,066,707 | 1,069,683 (+0.3%) |
+| classes.dex | 283,020 | 294,032 |
+| PSS, main screen, API 35 emulator (KB) | 16,684 | 16,640 |
+| PSS, main screen, API 36 emulator (KB) | 19,067 | 18,541 |
+
+PSS differences are within noise. CPU, input latency and battery were not measured.

@@ -12,11 +12,15 @@ Jika sesi terhenti: baca file ini, `git log`, hasil CI terakhir, lanjutkan item 
 - Wi-Fi: aplikasi biasa hanya bisa menyuntik sentuhan (Accessibility), bukan event mouse. Tidak bisa disamakan penuh.
 
 ## Tahap
-- [ ] 1. BT/HID: laju report BT, retry, QoS, urutan modifier+mouse
-- [ ] 2. Pengaturan mouse per koneksi (live), scroll horizontal (AC Pan)
-- [ ] 3. Trackpad 3:4
-- [ ] 4. Combo mode
-- [ ] 5. Wi-Fi: persetujuan cukup di Target, perangkat tepercaya opsional
-- [ ] 6. Wi-Fi mouse: tombol konsisten, jalur mouse asli lewat BT/USB
-- [ ] 7. Discovery BT + audit
-- [ ] 8. Test, dokumen, versi 0.4.0, CI, PR
+- [x] 1. BT/HID: laju report BT, retry, QoS, urutan modifier+mouse
+- [x] 2. Pengaturan mouse per koneksi (live), scroll horizontal (AC Pan)
+- [x] 3. Trackpad 3:4
+- [x] 4. Combo mode
+- [x] 5. Wi-Fi: persetujuan cukup di Target, perangkat tepercaya opsional
+- [x] 6. Wi-Fi mouse: tombol konsisten, jalur mouse asli lewat BT/USB
+- [x] 7. Discovery BT + audit
+- [x] 8. Test, dokumen, versi 0.4.0, CI, PR
+
+## Status akhir
+Semua tahap selesai; CI hijau (run 52138888671) sebelum pembaruan dokumen. PR ke `main` dibuka; merge merilis v0.4.0.
+Sisa: uji fisik (STATUS.md). Jika Bluetooth masih patah, minta: merek/OS kedua perangkat, laju laporan yang dicoba, log Diagnostik.

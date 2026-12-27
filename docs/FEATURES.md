@@ -39,3 +39,15 @@ Before a feature is enabled, show:
 | USB cable | yes | full PC layout | no | no |
 | Wi-Fi, Accessibility only | pointer overlay | text, basic editing, Ctrl+A/C/X/V, Esc, Alt/Meta+Tab | yes | yes |
 | Wi-Fi with Veltrix keyboard | pointer overlay | key events to the focused field (apps decide what they honor) | yes | yes |
+
+## 0.4.0 pointer behaviour
+| Action | Bluetooth / USB (real mouse) | Wi-Fi (touch through Accessibility) |
+|---|---|---|
+| Move | mouse pointer | drawn cursor |
+| Left click, drag | mouse button 1 | tap, finger held |
+| Right click | mouse button 2 | long press |
+| Middle click | mouse button 3 | not available |
+| Scroll, two directions | wheel and horizontal wheel | swipe at the cursor |
+| Modifier + click | yes | no |
+
+Android gives an ordinary app no way to inject mouse events into another app, so Wi-Fi cannot match a real mouse (web apps such as Blockbench see touches).

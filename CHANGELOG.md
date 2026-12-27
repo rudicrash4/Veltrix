@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.4.0
+
+Based on physical-device feedback for 0.3.0. Tested by unit and emulator tests only; **not re-tested on physical devices**.
+
+**Bluetooth users:** the mouse report gained a horizontal wheel. Remove the pairing on both devices and pair again, otherwise the other device keeps the old description.
+
+### Added
+- Mouse settings per connection type: sensitivity, pointer speed, acceleration, vertical and horizontal scroll, Bluetooth report rate, reset. Applied immediately.
+- Combo mode: PC keyboard and trackpad together.
+- Horizontal scrolling with two fingers.
+- Optional automatic accept for a trusted controller, turned on per device on the target (off by default).
+- Reconnect to the last Bluetooth host from the control screen.
+- From the Wi-Fi mouse screen, switch to a connected Bluetooth or USB mouse.
+
+### Changed
+- Trackpad has a fixed 3:4 shape, with separate scroll strip and buttons.
+- Bluetooth reports default to 60 per second (was about 90), with a QoS request that allows several reports in a row.
+- Wi-Fi connections are approved on the target only. The 6-digit code is still shown for optional comparison.
+
+### Fixed
+- A report the Bluetooth or USB stack refused was thrown away, which could lose a click or leave a button held.
+- Ctrl/Shift/Alt/Meta held or latched on the on-screen keyboard did not apply to mouse clicks and scrolling.
+- A Bluetooth pairing result could be missed while the system pairing dialog was open.
+
 ## 0.3.0
 
 Based on physical-device feedback for 0.2.0 (Samsung Galaxy A07, Oppo A18). Tested by unit and emulator tests only; **not re-tested on physical devices**.
