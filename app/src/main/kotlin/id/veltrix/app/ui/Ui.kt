@@ -41,15 +41,20 @@ fun Context.dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 open class BaseActivity : Activity() {
     override fun attachBaseContext(base: Context) {
         val p = Prefs.of(base)
-        val config = Configuration(base.resources.configuration)
-        p.getString("lang", "")!!.takeIf { it.isNotEmpty() }?.let { config.setLocale(Locale.forLanguageTag(it)) }
+        val language = p.getString("lang", "")!!
         val night = when (p.getString("theme", "")) {
             "light" -> Configuration.UI_MODE_NIGHT_NO
             "dark" -> Configuration.UI_MODE_NIGHT_YES
-            else -> null
+            else -> 0
         }
-        if (night != null) config.uiMode = config.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv() or night
-        super.attachBaseContext(base.createConfigurationContext(config))
+        if (language.isEmpty() && night == 0) return super.attachBaseContext(base)
+        // Only the chosen fields: copying the whole configuration would pin orientation and size,
+        // so a rotated screen would still report the old ones.
+        val override = Configuration()
+        override.fontScale = 0f // unset, keeps the system font size
+        if (language.isNotEmpty()) override.setLocale(Locale.forLanguageTag(language))
+        if (night != 0) override.uiMode = night
+        super.attachBaseContext(base.createConfigurationContext(override))
     }
 
     /** Content below the status bar/cutout and above gesture areas, over the backdrop. */
