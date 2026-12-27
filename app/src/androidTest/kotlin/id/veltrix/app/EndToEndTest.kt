@@ -238,6 +238,7 @@ class EndToEndTest {
         main { target.reject(); client.disconnect() }
         main { target.setAutoAccept(trusted.fingerprint, true); client.connect(peer, false) }
         await("accepted without a tap") { client.state is LinkState.Connected }
+        for (tab in listOf("mouse", "combo")) assertPadRatio("wifi", tab)
         main { target.revoke(trusted.fingerprint) }
         await("revoked") { target.status.connectedName == null }
         main { client.connect(peer, false) }
@@ -362,24 +363,23 @@ class EndToEndTest {
     }
 
     private fun assertPadRatio(transport: String, tab: String) {
-            val activity = control(transport, tab)
-            val root = activity.findViewById<ViewGroup>(android.R.id.content)
-            for ((orientation, landscape) in listOf(
-                ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE to true, ActivityInfo.SCREEN_ORIENTATION_PORTRAIT to false,
-            )) {
-                main { activity.requestedOrientation = orientation }
-                fun pad() = views(root).firstOrNull { it is id.veltrix.app.ui.TrackpadView }
-                await("$transport $tab rotation") { (root.width > root.height) == landscape && (pad()?.width ?: 0) > 0 }
-                SystemClock.sleep(500)
-                main {
-                    val v = pad()!!
-                    assertEquals("$transport $tab ratio ${v.width}x${v.height}", v.width * 4, v.height * 3)
-                    val dp = v.width / app.resources.displayMetrics.density
-                    assertTrue("$transport $tab pad is usable, ${dp}dp wide", dp >= 90)
-                }
+        val activity = control(transport, tab)
+        val root = activity.findViewById<ViewGroup>(android.R.id.content)
+        for ((orientation, landscape) in listOf(
+            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE to true, ActivityInfo.SCREEN_ORIENTATION_PORTRAIT to false,
+        )) {
+            main { activity.requestedOrientation = orientation }
+            fun pad() = views(root).firstOrNull { it is id.veltrix.app.ui.TrackpadView }
+            await("$transport $tab rotation") { (root.width > root.height) == landscape && (pad()?.width ?: 0) > 0 }
+            SystemClock.sleep(500)
+            main {
+                val v = pad()!!
+                assertEquals("$transport $tab ratio ${v.width}x${v.height}", v.width * 4, v.height * 3)
+                val dp = v.width / app.resources.displayMetrics.density
+                assertTrue("$transport $tab pad is usable, ${dp}dp wide", dp >= 90)
             }
-            main { activity.finish() }
         }
+        main { activity.finish() }
     }
 
     /** Direct Touch on the controller: finger positions on the preview become target coordinates. */
