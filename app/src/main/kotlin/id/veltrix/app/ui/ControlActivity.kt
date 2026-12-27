@@ -85,7 +85,10 @@ class ControlActivity : BaseActivity(), ControllerListener {
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         keys = null
         modifierViews.clear()
-        val root = column()
+        // The phone keyboard left open would squeeze the PC keyboard, above all after rotating.
+        getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+            .hideSoftInputFromWindow(window.decorView.windowToken, 0)
+        val root = column().apply { isFocusableInTouchMode = true }
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(6), dp(4), dp(6), 0) }
         val height = dp(if (landscape) 40 else 48)
         fun add(icon: Int, label: Int, selected: Boolean = false, action: () -> Unit) {
@@ -118,6 +121,7 @@ class ControlActivity : BaseActivity(), ControllerListener {
         }
         root.addView(content, LinearLayout.LayoutParams(MATCH, 0, 1f))
         setRoot(root)
+        root.requestFocus() // not the text field, which would raise the phone keyboard
         immersive()
         checkConnection()
     }

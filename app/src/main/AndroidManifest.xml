@@ -37,7 +37,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity android:name=".ui.ControlActivity" android:windowSoftInputMode="adjustResize"
+        <activity android:name=".ui.ControlActivity" android:windowSoftInputMode="stateHidden|adjustResize"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
         <activity android:name=".ui.UsbActivity" />
         <activity android:name=".ui.BluetoothActivity" />
